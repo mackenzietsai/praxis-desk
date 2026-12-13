@@ -40,49 +40,67 @@
 >
   {#if ctl.items.length === 0}
     <div class="empty">{ctl.empty}</div>
-  {:else}
-    {#each ctl.items as item, i (item.id)}
-      {@const header = groupStart(ctl.items, i)}
-      {#if header}<div class="group">{header}</div>{/if}
-      <button
-        class="row"
-        class:selected={i === ctl.selected}
-        data-index={i}
-        role="option"
-        aria-selected={i === ctl.selected}
-        onmousedown={(e) => e.preventDefault()}
-        onmousemove={() => (ctl.selected = i)}
-        onclick={() => ctl.pick(i)}
-      >
-        <span class="glyph">
-          {#if item.emoji}<span class="emoji"><PageIcon icon={item.emoji} /></span>{:else if item.label}<span class="label">{item.label}</span>{:else if item.icon}<Icon name={item.icon} size={17} />{/if}
-        </span>
-        <span class="text">
-          <span class="title">{item.title}</span>
-          {#if item.description}<span class="desc">{item.description}</span>{/if}
-        </span>
-        {#if item.hint}<kbd>{item.hint}</kbd>{/if}
-      </button>
-    {/each}
-  {/if}
+    {:else}
+      <div class="list-scroll">
+        {#each ctl.items as item, i (item.id)}
+          {@const header = groupStart(ctl.items, i)}
+          {#if header}<div class="group">{header}</div>{/if}
+          <button
+            class="row"
+            class:selected={i === ctl.selected}
+            data-index={i}
+            role="option"
+            aria-selected={i === ctl.selected}
+            onmousedown={(e) => e.preventDefault()}
+            onmousemove={() => (ctl.selected = i)}
+            onclick={() => ctl.pick(i)}
+          >
+            <span class="glyph">
+              {#if item.emoji}<span class="emoji"><PageIcon icon={item.emoji} /></span>{:else if item.label}<span class="label">{item.label}</span>{:else if item.icon}<Icon name={item.icon} size={16} />{/if}
+            </span>
+            <span class="text">
+              <span class="title">{item.title}</span>
+            </span>
+            {#if item.hint}<kbd>{item.hint}</kbd>{/if}
+          </button>
+        {/each}
+      </div>
+      <div class="suggest-foot">
+        <span>Close menu</span>
+        <kbd>esc</kbd>
+      </div>
+    {/if}
 </div>
 
 <style>
   .suggest {
     position: fixed;
     z-index: 60;
-    width: 320px;
-    max-height: min(384px, 52vh);
-    overflow-y: auto;
-    padding: 4px;
-    /* No scrollbar: it took 12px on the right only, so the rows sat off
-       centre. The list still scrolls with the wheel and follows the arrow
-       keys, and a row cut off at the bottom shows there is more. */
-    scrollbar-width: none;
+    width: 288px;
+    display: flex;
+    flex-direction: column;
+    max-height: min(400px, 56vh);
+    overflow: hidden;
+    padding: 0;
     animation: suggest-in var(--dur) var(--ease-out);
   }
-  .suggest::-webkit-scrollbar {
+  .list-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px;
+    scrollbar-width: none;
+  }
+  .list-scroll::-webkit-scrollbar {
     display: none;
+  }
+  .suggest-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 12px;
+    border-top: 1px solid var(--hairline);
+    font-size: var(--fs-ui);
+    color: var(--text-3);
   }
   @keyframes suggest-in {
     from {
@@ -91,11 +109,10 @@
     }
   }
   .group {
-    /* A plain label: the app's own .group (a grouped list's card) would give it a bar. */
     background: none;
     border-radius: 0;
-    padding: 8px 8px 4px;
-    font-size: var(--fs-caption);
+    padding: 8px 10px 4px;
+    font-size: 11px;
     font-weight: var(--fw-600);
     letter-spacing: 0.01em;
     color: var(--text-3);
@@ -106,11 +123,11 @@
   .row {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     width: 100%;
-    min-height: 44px;
-    padding: 6px 12px 6px 6px;
-    border-radius: var(--r-pop-item);
+    min-height: 32px;
+    padding: 4px 10px 4px 8px;
+    border-radius: 5px;
     text-align: left;
   }
   .row.selected {
@@ -120,14 +137,9 @@
     flex: none;
     display: grid;
     place-items: center;
-    width: 32px;
-    height: 32px;
-    border-radius: var(--r-sm);
-    background: var(--bg-elevated);
-    box-shadow:
-      0 0 0 0.5px var(--hairline),
-      0 1px 2px rgba(0, 0, 0, 0.04);
-    color: var(--text);
+    width: 22px;
+    height: 22px;
+    color: var(--text-2);
   }
   .emoji {
     font-size: 18px;
@@ -149,13 +161,6 @@
     font-size: var(--fs-body-ui);
     font-weight: var(--fw-500);
     color: var(--text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .desc {
-    font-size: var(--fs-footnote);
-    color: var(--text-3);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

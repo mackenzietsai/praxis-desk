@@ -118,14 +118,19 @@
 <style>
   .chip {
     display: inline-flex;
-    align-items: baseline;
-    gap: 0.28em;
-    padding: 0 0.15em;
-    margin: 0 -0.05em;
-    border-radius: var(--r-2xs);
+    align-items: center;
+    gap: 0.32em;
+    height: auto;
+    padding: 1px 3px;
+    margin: 0 -2px;
+    border: none;
+    box-shadow: none;
+    border-radius: 4px;
+    background: transparent;
     color: var(--text);
     white-space: nowrap;
-    cursor: default;
+    cursor: pointer;
+    vertical-align: baseline;
     transition: background-color var(--dur-fast) var(--ease);
   }
   .chip:hover {

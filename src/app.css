@@ -1647,6 +1647,196 @@ html.printing .prose > :is(ul, ol) > li {
 .prose .toggle summary::-webkit-details-marker {
   display: none;
 }
+/* Notion Toggle Headings (H1/H2/H3) */
+.prose .toggle[data-heading-level='1'] summary {
+  font-size: 1.875em;
+  font-weight: var(--fw-700);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.prose .toggle[data-heading-level='1'] > button {
+  margin-top: 10px;
+}
+.prose .toggle[data-heading-level='2'] summary {
+  font-size: 1.5em;
+  font-weight: var(--fw-650);
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+.prose .toggle[data-heading-level='2'] > button {
+  margin-top: 7px;
+}
+.prose .toggle[data-heading-level='3'] summary {
+  font-size: 1.25em;
+  font-weight: var(--fw-600);
+  line-height: 1.35;
+}
+.prose .toggle[data-heading-level='3'] > button {
+  margin-top: 5px;
+}
+/* Notion Table of Contents, Breadcrumb, Web Bookmark & Embed blocks */
+.prose .td-toc {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 8px 0;
+  padding: 4px 0;
+}
+.prose .td-toc-empty {
+  font-size: var(--fs-ui);
+  color: var(--text-3);
+  font-style: italic;
+}
+.prose .td-toc-item {
+  display: block;
+  width: fit-content;
+  text-align: left;
+  padding: 3px 6px;
+  border-radius: 4px;
+  font-size: 14px;
+  color: var(--text-2);
+  text-decoration: underline;
+  text-decoration-color: var(--text-4);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.prose .td-toc-item:hover {
+  background: var(--fill);
+  color: var(--text);
+}
+.prose .td-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 6px 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.prose .td-bc-sep {
+  color: var(--text-4);
+}
+.prose .td-bc-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.prose .td-bc-item:hover {
+  background: var(--fill);
+  color: var(--text);
+}
+.prose .td-bc-item.current {
+  color: var(--text);
+  font-weight: var(--fw-500);
+}
+.prose .td-bc-icon {
+  display: inline-flex;
+  font-size: 14px;
+}
+.prose .td-bookmark,
+.prose .td-embed {
+  position: relative;
+  margin: 8px 0;
+}
+.prose .td-embed-form {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--fill);
+  border: 1px solid var(--hairline);
+}
+.prose .td-embed-form input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font-size: 14px;
+  outline: none;
+}
+.prose .td-bm-card {
+  display: flex;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--hairline);
+  background: var(--bg-elevated);
+  text-decoration: none;
+  color: var(--text);
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.prose .td-bm-card:hover {
+  background: var(--fill);
+}
+.prose .td-bm-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+.prose .td-bm-title {
+  font-size: 14px;
+  font-weight: var(--fw-600);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prose .td-bm-url {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prose .td-bm-fav {
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+  flex: none;
+}
+.prose .td-bm-edit {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  background: var(--material-strong);
+  border: 1px solid var(--hairline);
+  color: var(--text-2);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+.prose .td-bookmark:hover .td-bm-edit,
+.prose .td-embed:hover .td-bm-edit {
+  opacity: 1;
+}
+.prose .td-embed-frame {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-md);
+  background: #000;
+}
+.prose .td-embed-video {
+  width: 100%;
+  max-height: 480px;
+  border-radius: var(--r-md);
+  background: #000;
+}
+.prose .td-embed-audio {
+  width: 100%;
+}
 
 /* Flashcards: front and back side by side, stacked when narrow. */
 .prose .flashcard {
@@ -1705,9 +1895,15 @@ html.printing .prose > :is(ul, ol) > li {
   display: flex;
   gap: 10px;
   margin: 6px 0;
-  padding: 14px 18px 14px 14px;
+  padding: 14px 16px 14px 14px;
   background: var(--callout-bg);
+  border: 1px solid color-mix(in srgb, var(--text) 7%, transparent);
   border-radius: var(--r-md);
+  cursor: default;
+}
+.prose .callout .database-block {
+  max-width: 100%;
+  overflow-x: auto;
 }
  /* Math: inline formulas and display blocks (KaTeX). */
 .prose .math-inline {
@@ -2047,13 +2243,14 @@ html.printing .prose > :is(ul, ol) > li {
   position: absolute;
   top: 0;
   left: 0;
-  z-index: 5;
+  z-index: 25;
   display: flex;
   align-items: center;
   gap: 1px;
+  padding-right: 10px;
   opacity: 0;
   pointer-events: none;
-  transition: opacity var(--dur) var(--ease);
+  transition: opacity var(--dur-fast) var(--ease);
 }
 .block-handle.visible {
   opacity: 1;
@@ -2333,7 +2530,7 @@ select.pop-input {
   position: relative;
   flex: 1 1 0%;
   min-width: 60px;
-  padding: 6px 28px 6px 0;
+  padding: 6px 46px 6px 0;
   box-sizing: border-box;
   transition: flex-grow 160ms ease;
 }
@@ -2357,8 +2554,8 @@ select.pop-input {
   position: absolute;
   top: 0;
   bottom: 0;
-  right: 0;
-  width: 28px;
+  right: 12px;
+  width: 22px;
   cursor: col-resize;
   display: flex;
   align-items: stretch;

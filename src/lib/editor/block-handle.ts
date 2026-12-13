@@ -98,6 +98,16 @@ class HandleView {
     if (!this.editor.isEditable || this.view.dragging || this.dragSource) return;
     if (this.root.contains(e.target as Node)) return;
     const { clientX: x, clientY: y } = e;
+
+    // Sticky hover corridor: keep handle locked while moving mouse left from target into the "+" / grip buttons
+    if (this.target && this.root.classList.contains('visible')) {
+      const hr = this.root.getBoundingClientRect();
+      const tr = this.target.dom.getBoundingClientRect();
+      const inCorridorX = x >= hr.left - 8 && x <= tr.left + 8;
+      const inCorridorY = y >= hr.top - 8 && y <= hr.bottom + 8;
+      if (inCorridorX && inCorridorY) return;
+    }
+
     cancelAnimationFrame(this.frame);
     this.frame = requestAnimationFrame(() => {
       const hit = this.findTarget(x, y);
@@ -129,45 +139,54 @@ class HandleView {
 
     let lineEl: HTMLElement = target.dom;
     if (ITEM_TYPES.has(target.node.type.name)) {
-      lineEl = (target.dom.querySelector('p, h1, h2, h3') as HTMLElement) ?? target.dom;
-    } else if (target.node.type.name === 'callout' || target.node.type.name === 'details' || target.node.type.name === 'blockquote') {
-      lineEl = (target.dom.querySelector('p, h1, h2, h3, summary') as HTMLElement) ?? target.dom;
+      lineEl = (target.dom.querySelector(':scope > p, :scope > div > p, :scope > h1, :scope > h2, :scope > h3, :scope > h4') as HTMLElement) ?? target.dom;
+    } else if (target.node.type.name === 'callout') {
+      lineEl = (target.dom.querySelector(':scope > .callout-icon') as HTMLElement) ?? target.dom;
+    } else if (target.node.type.name === 'details') {
+      lineEl = (target.dom.querySelector(':scope > div > summary, :scope > summary') as HTMLElement) ?? target.dom;
+    } else if (target.node.type.name === 'blockquote') {
+      lineEl = (target.dom.querySelector(':scope > p, :scope > h1, :scope > h2, :scope > h3, :scope > h4') as HTMLElement) ?? target.dom;
     }
     const lineRect = lineEl.getBoundingClientRect();
     const style = getComputedStyle(lineEl);
     const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5 || 24;
     const padTop = parseFloat(style.paddingTop) || 0;
     const firstLine = target.node.isTextblock || lineEl !== target.dom ? Math.min(lineHeight, lineRect.height) : Math.min(24, rect.height);
-    const optical = target.node.isTextblock || lineEl !== target.dom ? (parseFloat(style.fontSize) || 16) * 0.094 : 0;
-    const centerY = (lineEl !== target.dom || target.node.isTextblock ? lineRect.top + padTop : rect.top) + firstLine / 2 + optical;
+    const optical = target.node.isTextblock ? (parseFloat(style.fontSize) || 16) * 0.094 : 0;
+    const centerY =
+      target.node.type.name === 'callout'
+        ? lineRect.top + lineRect.height / 2
+        : (lineEl !== target.dom || target.node.isTextblock ? lineRect.top + padTop : rect.top) + firstLine / 2 + optical;
 
-    const top = centerY - hostRect.top - 12;
+    const zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-zoom')) || 1;
+    const top = (centerY - hostRect.top) / zoom - 12;
     const edge = target.node.type.name === 'listItem' ? (target.dom.firstElementChild?.getBoundingClientRect().left ?? rect.left) : rect.left;
-    const left = edge - hostRect.left - 48 - (ITEM_TYPES.has(target.node.type.name) ? 18 : 0);
+    const left = (edge - hostRect.left) / zoom - 44 - (ITEM_TYPES.has(target.node.type.name) ? 18 : 0);
     this.root.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
     this.root.classList.add('visible');
   }
 
-  /** The block under (x, y), descending into columns and list items. */
+  /** The block under (x, y), descending accurately into columns, callouts, toggles and lists. */
   findTarget(x: number, y: number): BlockTarget | null {
     let el = hitChild(this.view.dom, y);
     if (!el) return null;
 
-    // Descend into columnList -> matching column -> child block
+    // Descend into columnList -> exact column covering x -> child block
     if (el.hasAttribute('data-columns')) {
       const cols = Array.from(el.children).filter(
         (c): c is HTMLElement => c instanceof HTMLElement && c.hasAttribute('data-column'),
       );
       let matchedCol: HTMLElement | null = null;
       for (const c of cols) {
-        const r = c.getBoundingClientRect();
-        if (x >= r.left - 24 && x <= r.right + 24) {
+        const inner = (c.querySelector(':scope > .td-column-content') as HTMLElement | null) ?? c;
+        const ir = inner.getBoundingClientRect();
+        // Match exact column content (plus small 12px left margin for handle approach)
+        if (x >= ir.left - 12 && x <= ir.right + 8) {
           matchedCol = c;
           break;
         }
       }
       if (!matchedCol && cols.length) {
-        // Pick closest column horizontally
         matchedCol = cols.reduce((best, c) => {
           const br = best.getBoundingClientRect();
           const cr = c.getBoundingClientRect();
@@ -179,6 +198,17 @@ class HandleView {
       if (matchedCol) {
         const innerContainer = (matchedCol.querySelector(':scope > .td-column-content') as HTMLElement | null) ?? matchedCol;
         const innerHit = hitChild(innerContainer, y);
+        if (innerHit) el = innerHit;
+      }
+    }
+
+    // If inside a callout, hovering its left icon/padding targets the callout itself;
+    // hovering an inner block (when multiple blocks exist) targets that inner block cleanly.
+    if (el.classList.contains('callout')) {
+      const r = el.getBoundingClientRect();
+      const content = el.querySelector(':scope > .callout-content') as HTMLElement | null;
+      if (content && x > r.left + 44 && content.children.length > 1) {
+        const innerHit = hitChild(content, y);
         if (innerHit) el = innerHit;
       }
     }
@@ -305,23 +335,23 @@ class HandleView {
 
     this.dropZone = { target: hit, side, columnListPos, columnIndex };
 
+    const zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-zoom')) || 1;
     this.indicator.classList.remove('vertical', 'horizontal');
     if (side === 'left' || side === 'right') {
-      // If inside a column, span the column height; otherwise span the target block height
       const colDom = hit.dom.closest('[data-column]') as HTMLElement | null;
       const barRect = colDom ? colDom.getBoundingClientRect() : rect;
-      const x = side === 'left' ? barRect.left - hostRect.left - 4 : barRect.right - hostRect.left;
-      const y = barRect.top - hostRect.top;
+      const x = (side === 'left' ? barRect.left - hostRect.left : barRect.right - hostRect.left) / zoom + (side === 'left' ? -4 : 0);
+      const y = (barRect.top - hostRect.top) / zoom;
       this.indicator.classList.add('visible', 'vertical');
       this.indicator.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
       this.indicator.style.width = '4px';
-      this.indicator.style.height = `${Math.max(24, Math.round(barRect.height))}px`;
+      this.indicator.style.height = `${Math.max(24, Math.round(barRect.height / zoom))}px`;
     } else {
-      const x = rect.left - hostRect.left;
-      const y = (side === 'top' ? rect.top - 2 : rect.bottom + 1) - hostRect.top;
+      const x = (rect.left - hostRect.left) / zoom;
+      const y = ((side === 'top' ? rect.top - 2 : rect.bottom + 1) - hostRect.top) / zoom;
       this.indicator.classList.add('visible', 'horizontal');
       this.indicator.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-      this.indicator.style.width = `${Math.max(40, Math.round(rect.width))}px`;
+      this.indicator.style.width = `${Math.max(40, Math.round(rect.width / zoom))}px`;
       this.indicator.style.height = '3px';
     }
   };
@@ -443,24 +473,24 @@ class HandleView {
   }
 }
 
-/** The child of `parent` whose vertical extent best covers y. */
+/** The child of `parent` whose vertical extent best covers y (exact match first). */
 function hitChild(parent: HTMLElement, y: number): HTMLElement | null {
-  let best: HTMLElement | null = null;
+  let closest: HTMLElement | null = null;
+  let closestDist = Infinity;
   for (const child of Array.from(parent.children)) {
     if (!(child instanceof HTMLElement)) continue;
     if (child.classList.contains('ProseMirror-widget') || child.classList.contains('ProseMirror-gapcursor')) continue;
     if (child.tagName === 'BR') continue;
     const r = child.getBoundingClientRect();
     if (r.height === 0) continue;
-    if (r.top - 8 > y) break;
-    best = child;
-    if (y <= r.bottom) break;
+    if (y >= r.top && y <= r.bottom) return child;
+    const dist = y < r.top ? r.top - y : y - r.bottom;
+    if (dist < closestDist) {
+      closestDist = dist;
+      closest = child;
+    }
   }
-  if (best) {
-    const r = best.getBoundingClientRect();
-    if (y > r.bottom + 16) return null;
-  }
-  return best;
+  return closestDist <= 14 ? closest : null;
 }
 
 export const BlockHandle = Extension.create<BlockHandleOptions>({

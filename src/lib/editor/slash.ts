@@ -33,15 +33,17 @@ function linkCreated(editor: Editor, kind: 'assignment' | 'event') {
   };
 }
 
-type SlashGroup = 'basic' | 'media' | 'planner' | 'pages' | 'study' | 'inline';
-/** The "/" menu's sections and what each is called. */
+type SlashGroup = 'basic' | 'media' | 'database' | 'advanced' | 'inline' | 'embeds' | 'planner' | 'study';
+/** The "/" menu's sections and what each is called (matching Notion's / menu). */
 export const SLASH_GROUP_LABELS: Record<SlashGroup, string> = {
-  basic: t('editor.slash.group.basic'),
-  media: t('editor.slash.group.media'),
+  basic: 'Basic blocks',
+  media: 'Media',
+  database: 'Database',
+  advanced: 'Advanced blocks',
+  inline: 'Inline',
+  embeds: 'Embeds',
   planner: t('editor.slash.group.planner'),
-  pages: t('editor.slash.group.pages'),
   study: t('editor.slash.group.study'),
-  inline: t('editor.slash.group.inline'),
 };
 
 const ITEMS: (MenuEntry & { group: SlashGroup })[] = [
@@ -204,7 +206,7 @@ const ITEMS: (MenuEntry & { group: SlashGroup })[] = [
   },
   {
     id: 'columns-2',
-    group: 'basic',
+    group: 'advanced',
     title: '2 columns',
     description: 'Create 2 columns of blocks side by side',
     icon: 'col-plus',
@@ -213,7 +215,7 @@ const ITEMS: (MenuEntry & { group: SlashGroup })[] = [
   },
   {
     id: 'columns-3',
-    group: 'basic',
+    group: 'advanced',
     title: '3 columns',
     description: 'Create 3 columns of blocks side by side',
     icon: 'col-plus',
@@ -222,7 +224,7 @@ const ITEMS: (MenuEntry & { group: SlashGroup })[] = [
   },
   {
     id: 'columns-4',
-    group: 'basic',
+    group: 'advanced',
     title: '4 columns',
     description: 'Create 4 columns of blocks side by side',
     icon: 'col-plus',
@@ -231,12 +233,131 @@ const ITEMS: (MenuEntry & { group: SlashGroup })[] = [
   },
   {
     id: 'columns-5',
-    group: 'basic',
+    group: 'advanced',
     title: '5 columns',
     description: 'Create 5 columns of blocks side by side',
     icon: 'col-plus',
     keywords: '5 columns 5col five columns layout split 五欄 分欄 欄位',
     run: (e, r) => clear(e, r).setColumns(5).run(),
+  },
+  {
+    id: 'toggle-h1',
+    group: 'advanced',
+    title: 'Toggle heading 1',
+    description: 'Collapsible large section heading',
+    label: '▸H1',
+    hint: '# >',
+    keywords: 'toggle heading 1 h1 collapsible 折疊標題 摺疊標題',
+    run: (e, r) => clear(e, r).setToggleHeading(1).run(),
+  },
+  {
+    id: 'toggle-h2',
+    group: 'advanced',
+    title: 'Toggle heading 2',
+    description: 'Collapsible medium section heading',
+    label: '▸H2',
+    hint: '## >',
+    keywords: 'toggle heading 2 h2 collapsible 折疊標題 摺疊標題',
+    run: (e, r) => clear(e, r).setToggleHeading(2).run(),
+  },
+  {
+    id: 'toggle-h3',
+    group: 'advanced',
+    title: 'Toggle heading 3',
+    description: 'Collapsible small section heading',
+    label: '▸H3',
+    hint: '### >',
+    keywords: 'toggle heading 3 h3 collapsible 折疊標題 摺疊標題',
+    run: (e, r) => clear(e, r).setToggleHeading(3).run(),
+  },
+  {
+    id: 'toc',
+    group: 'advanced',
+    title: 'Table of contents',
+    description: 'Show an outline of your page headings',
+    icon: 'list',
+    keywords: 'table of contents toc outline 目錄',
+    run: (e, r) => clear(e, r).insertTableOfContents().run(),
+  },
+  {
+    id: 'breadcrumb',
+    group: 'advanced',
+    title: 'Breadcrumb',
+    description: 'Show the current page location',
+    icon: 'chevron-right',
+    keywords: 'breadcrumb path location 麵包屑 路徑',
+    run: (e, r) => clear(e, r).insertBreadcrumb().run(),
+  },
+  {
+    id: 'mermaid',
+    group: 'advanced',
+    title: 'Code - Mermaid',
+    description: 'Write a Mermaid diagram block',
+    icon: 'code',
+    keywords: 'mermaid diagram flowchart sequence code 圖表 流程圖',
+    run: (e, r) => clear(e, r).setCodeBlock({ language: 'mermaid' }).run(),
+  },
+  {
+    id: 'video',
+    group: 'media',
+    title: 'Video',
+    description: 'Embed from YouTube, Vimeo, or video URL',
+    icon: 'play',
+    keywords: 'video youtube vimeo mp4 影片',
+    run: (e, r) => clear(e, r).insertEmbedBlock('video').run(),
+  },
+  {
+    id: 'audio',
+    group: 'media',
+    title: 'Audio',
+    description: 'Embed an audio recording or link',
+    icon: 'volume',
+    keywords: 'audio mp3 podcast sound 音訊 錄音',
+    run: (e, r) => clear(e, r).insertEmbedBlock('audio').run(),
+  },
+  {
+    id: 'web-bookmark',
+    group: 'media',
+    title: 'Web bookmark',
+    description: 'Save a link as a visual bookmark card',
+    icon: 'bookmark',
+    keywords: 'web bookmark link url card 書籤 網址',
+    run: (e, r) => clear(e, r).insertWebBookmark().run(),
+  },
+  {
+    id: 'embed',
+    group: 'embeds',
+    title: 'Embed',
+    description: 'Embed a webpage, Figma, Loom, or iframe',
+    icon: 'globe',
+    keywords: 'embed iframe url figma loom 內嵌',
+    run: (e, r) => clear(e, r).insertEmbedBlock('embed').run(),
+  },
+  {
+    id: 'link-to-page',
+    group: 'basic',
+    title: 'Link to page',
+    description: 'Insert a block link to an existing page',
+    icon: 'page',
+    keywords: 'link to page subpage 連結頁面',
+    run: (e, r) => {
+      clear(e, r).run();
+      const rect = caretRect(e);
+      const pages = Array.from(store.byId.values())
+        .filter((p) => !p.deletedAt && p.id !== store.currentId)
+        .slice(0, 30);
+      ui.openMenu({
+        x: rect.left,
+        y: rect.bottom + 6,
+        items: pages.map((p) => ({
+          label: p.title || t('common.untitled'),
+          icon: 'page',
+          action: () => {
+            if (!e.isDestroyed) e.chain().focus().insertContent([{ type: 'pageLink', attrs: { id: p.id } }, { type: 'paragraph' }]).run();
+          },
+        })),
+      });
+    },
   },
   {
     id: 'image',
@@ -292,7 +413,7 @@ const ITEMS: (MenuEntry & { group: SlashGroup })[] = [
   },
   {
     id: 'page',
-    group: 'pages',
+    group: 'basic',
     title: t('editor.slash.page.title'),
     description: t('editor.slash.page.description'),
     icon: 'page-plus',
@@ -310,11 +431,11 @@ const ITEMS: (MenuEntry & { group: SlashGroup })[] = [
   },
   {
     id: 'database',
-    group: 'pages',
-    title: t('editor.slash.database.title'),
+    group: 'database',
+    title: 'Database - Inline',
     description: t('editor.slash.database.description'),
     icon: 'database',
-    keywords: searchText('editor.slash.database.title', 'editor.slash.database.keywords'),
+    keywords: searchText('editor.slash.database.title', 'editor.slash.database.keywords') + ' inline table view board gallery list calendar timeline chart form',
     run: (e, r) => {
       clear(e, r).run();
       ui.newDatabase = {
@@ -327,11 +448,11 @@ const ITEMS: (MenuEntry & { group: SlashGroup })[] = [
   },
   {
     id: 'linked-database',
-    group: 'pages',
-    title: t('editor.slash.linkedDatabase.title'),
+    group: 'database',
+    title: 'Linked view of data source',
     description: t('editor.slash.linkedDatabase.description'),
     icon: 'database',
-    keywords: searchText('editor.slash.linkedDatabase.title', 'editor.slash.linkedDatabase.keywords'),
+    keywords: searchText('editor.slash.linkedDatabase.title', 'editor.slash.linkedDatabase.keywords') + ' linked view database table board gallery list calendar timeline',
     run: (e, r) => {
       clear(e, r).run();
       const rect = caretRect(e);
@@ -357,12 +478,12 @@ const ITEMS: (MenuEntry & { group: SlashGroup })[] = [
   },
   {
     id: 'link',
-    group: 'pages',
-    title: t('editor.slash.link.title'),
+    group: 'inline',
+    title: 'Mention a page or data source',
     description: t('editor.slash.link.description'),
     icon: 'at',
     hint: '@',
-    keywords: searchText('editor.slash.link.title', 'editor.slash.link.keywords'),
+    keywords: searchText('editor.slash.link.title', 'editor.slash.link.keywords') + ' mention page data source',
     run: (e, r) => clear(e, r).insertContent('@').run(),
   },
   {
@@ -388,7 +509,10 @@ const ITEMS: (MenuEntry & { group: SlashGroup })[] = [
   },
 ];
 
-export const SLASH_ITEMS: MenuEntry[] = ITEMS.map((i) => ({ ...i, groupLabel: SLASH_GROUP_LABELS[i.group] }));
+const GROUP_ORDER: SlashGroup[] = ['basic', 'media', 'database', 'advanced', 'inline', 'embeds', 'planner', 'study'];
+export const SLASH_ITEMS: MenuEntry[] = GROUP_ORDER.flatMap((g) =>
+  ITEMS.filter((i) => i.group === g).map((i) => ({ ...i, groupLabel: SLASH_GROUP_LABELS[i.group] })),
+);
 
 export const SlashCommand = Extension.create({
   name: 'slashCommand',

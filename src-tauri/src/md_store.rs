@@ -343,6 +343,7 @@ fn nodes_to_md(nodes: &[Value], title_lookup: &HashMap<String, String>) -> Strin
                 parts.push(format!(":::callout{{icon=\"{}\"}}\n{}\n:::", icon, inner));
             }
             "details" => {
+                let heading_level = n.get("attrs").and_then(|a| a.get("headingLevel")).and_then(|v| v.as_u64());
                 let mut summary = String::from("Toggle");
                 let mut body_nodes: Vec<Value> = Vec::new();
                 for ch in children {
@@ -354,7 +355,23 @@ fn nodes_to_md(nodes: &[Value], title_lookup: &HashMap<String, String>) -> Strin
                     }
                 }
                 let inner = nodes_to_md(&body_nodes, title_lookup);
-                parts.push(format!("<details>\n<summary>{}</summary>\n\n{}\n</details>", summary, inner));
+                let tag = match heading_level {
+                    Some(h @ 1..=3) => format!("<details data-heading=\"{}\">", h),
+                    _ => "<details>".to_string(),
+                };
+                parts.push(format!("{}\n<summary>{}</summary>\n\n{}\n</details>", tag, summary, inner));
+            }
+            "tableOfContents" => parts.push(":::toc".to_string()),
+            "breadcrumb" => parts.push(":::breadcrumb".to_string()),
+            "webBookmark" => {
+                let url = n.get("attrs").and_then(|a| a.get("url")).and_then(|v| v.as_str()).unwrap_or("");
+                let title = n.get("attrs").and_then(|a| a.get("title")).and_then(|v| v.as_str()).unwrap_or("");
+                parts.push(format!(":::bookmark{{url=\"{}\" title=\"{}\"}}", url, title));
+            }
+            "embedBlock" => {
+                let url = n.get("attrs").and_then(|a| a.get("url")).and_then(|v| v.as_str()).unwrap_or("");
+                let kind = n.get("attrs").and_then(|a| a.get("kind")).and_then(|v| v.as_str()).unwrap_or("embed");
+                parts.push(format!(":::embed{{kind=\"{}\" url=\"{}\"}}", kind, url));
             }
             "mathBlock" => {
                 let latex = n.get("attrs").and_then(|a| a.get("latex")).and_then(|v| v.as_str()).unwrap_or("");
@@ -504,6 +521,31 @@ pub fn markdown_to_tiptap_json(md_body: &str) -> (String, String) {
             if !id.is_empty() {
                 nodes.push(json!({ "type": "pageLink", "attrs": { "id": id } }));
             }
+            i += 1;
+            continue;
+        }
+
+        if trimmed == ":::toc" {
+            nodes.push(json!({ "type": "tableOfContents" }));
+            i += 1;
+            continue;
+        }
+        if trimmed == ":::breadcrumb" {
+            nodes.push(json!({ "type": "breadcrumb" }));
+            i += 1;
+            continue;
+        }
+        if trimmed.starts_with(":::bookmark") {
+            let url = trimmed.split("url=\"").nth(1).and_then(|s| s.split('"').next()).unwrap_or("");
+            let title = trimmed.split("title=\"").nth(1).and_then(|s| s.split('"').next()).unwrap_or("");
+            nodes.push(json!({ "type": "webBookmark", "attrs": { "url": url, "title": title } }));
+            i += 1;
+            continue;
+        }
+        if trimmed.starts_with(":::embed") {
+            let url = trimmed.split("url=\"").nth(1).and_then(|s| s.split('"').next()).unwrap_or("");
+            let kind = trimmed.split("kind=\"").nth(1).and_then(|s| s.split('"').next()).unwrap_or("embed");
+            nodes.push(json!({ "type": "embedBlock", "attrs": { "url": url, "kind": kind } }));
             i += 1;
             continue;
         }

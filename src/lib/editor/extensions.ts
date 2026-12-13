@@ -3,7 +3,8 @@ import { Extension, type AnyExtension } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { CharacterCount, Placeholder } from '@tiptap/extensions';
-import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details';
+import { DetailsContent, DetailsSummary } from '@tiptap/extension-details';
+import { NotionDetails, TableOfContents, Breadcrumb, WebBookmark, EmbedBlock } from './notion-blocks';
 import { TableKit } from '@tiptap/extension-table';
 import Image, { type ImageOptions } from '@tiptap/extension-image';
 import Typography from '@tiptap/extension-typography';
@@ -255,9 +256,13 @@ export function buildExtensions(handle: BlockHandleOptions, collab?: CollabSetup
       nested: true,
       a11y: { checkboxLabel: (node) => (node.textContent ? t('editor.taskCheckbox', { text: node.textContent }) : t('editor.taskCheckboxEmpty')) },
     }),
-    Details.configure({ persist: true, HTMLAttributes: { class: 'toggle' } }),
+    NotionDetails.configure({ persist: true, HTMLAttributes: { class: 'toggle' } }),
     DetailsSummary,
     DetailsContent,
+    TableOfContents,
+    Breadcrumb,
+    WebBookmark,
+    EmbedBlock,
     ToggleEnter,
     TableKit.configure({ table: { resizable: true, cellMinWidth: 80 } }),
     // Live only while someone else is on the page: a page synced between your own computers

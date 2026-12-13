@@ -69,6 +69,19 @@ export const Callout = Node.create({
         );
       });
 
+      dom.addEventListener('mousedown', (e) => {
+        if (!editor.isEditable) return;
+        const tEl = e.target as HTMLElement;
+        if (tEl === dom) {
+          e.preventDefault();
+          const pos = getPos();
+          if (typeof pos === 'number') {
+            editor.commands.setNodeSelection(pos);
+            editor.commands.focus();
+          }
+        }
+      });
+
       return {
         dom,
         contentDOM: content,
