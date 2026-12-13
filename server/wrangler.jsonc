@@ -1,0 +1,137 @@
+// The relay for live sessions (see README.md). The top level is PRODUCTION:
+// `npm run deploy` puts it on your Cloudflare account, at relay.thoughtdesk.org
+// (the only relay the app's content security policy allows), trusting only the
+// production Clerk instance. `npm run dev` and `npm run test-relay` run
+// `env.dev` below on localhost, which also trusts the development instance.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "thought-desk-cowork",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "routes": [{ "pattern": "relay.thoughtdesk.org", "custom_domain": true }],
+  // Only the address above: no second one on workers.dev.
+  "workers_dev": false,
+  "durable_objects": {
+    "bindings": [
+      { "name": "Page", "class_name": "Page" },
+      { "name": "VAULT", "class_name": "Vault" },
+      // What the assistant has cost, per account and for everyone (src/budget.ts).
+      { "name": "BUDGET", "class_name": "Budget" }
+    ]
+  },
+  // Sync's files and big items (see README.md: create the bucket once). The
+  // bucket is in Cloudflare's EU jurisdiction, so what it holds is stored and
+  // processed in the EU only; a bucket's jurisdiction is set when it is made
+  // and can't be changed after.
+  "r2_buckets": [{ "binding": "SYNC_BLOBS", "bucket_name": "thoughtdesk-sync", "jurisdiction": "eu" }],
+  // SQLite-backed Durable Objects are on the free plan.
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Page"] },
+    { "tag": "v2", "new_sqlite_classes": ["Vault"] },
+    { "tag": "v3", "new_sqlite_classes": ["Budget"] }
+  ],
+  // The Supabase project that knows who is in which session (its publishable
+  // key is public by design: row-level security protects the data), the Clerk
+  // instance people sign in with (production only) and where the app runs (the
+  // desktop app on Windows, then on macOS and Linux). What `npm run deploy`
+  // puts on the internet trusts nothing from development: that is `env.dev`.
+  "vars": {
+    "SUPABASE_URL": "https://nbzojbfkkpeisitbkwpg.supabase.co",
+    "SUPABASE_KEY": "sb_publishable_6W6p3hj5pIszsSA36NWUbQ_TXB4YwLD",
+    "CLERK_ISSUERS": "https://clerk.thoughtdesk.org",
+    // Vaults (small synced items) are kept in the EU, like the bucket (src/region.ts).
+    "VAULT_JURISDICTION": "eu",
+    "APP_ORIGINS": "http://tauri.localhost,tauri://localhost",
+    // The most one account's sync mailbox may hold, R2 included: 1 GiB on the free plan, 10 GiB on Pro
+    // (src/vault.ts). An account whose Pro ends while it holds more keeps everything and can still read
+    // and delete; only new uploads are refused until it is under 1 GiB again.
+    // Sync is closed to everyone but the accounts in the SYNC_TESTERS secret, until it
+    // is opened by changing this to "everyone" (src/access.ts).
+    "SYNC_ACCESS": "everyone",
+    "SYNC_LIMIT_BYTES": "1073741824",
+    "SYNC_PRO_LIMIT_BYTES": "10737418240",
+    // The assistant (src/assistant.ts). It is off until its key is set
+    // (`npx wrangler secret put ANTHROPIC_API_KEY`). Open to every signed-in account since
+    // 2026-11-28; "testers" closes it again to the accounts in the ASSISTANT_TESTERS secret.
+    "ASSISTANT_ACCESS": "everyone",
+    "ASSISTANT_MODEL": "claude-haiku-5-5",
+    // The most one account on the free plan may cost a month (10 cents) and the free
+    // accounts together a day (10 dollars: about 300 dollars in the worst month), in
+    // millionths of a US dollar. When the day's is reached the assistant stops for the
+    // free accounts until the next day. An account on Pro is outside it: its own
+    // allowance (below) is its only limit, so the free plan can't close it out.
+    "ASSISTANT_MONTHLY_MICROUSD": "100000",
+    "ASSISTANT_DAILY_MICROUSD": "10000000",
+    // Pro (src/plan.ts, src/billing.ts): Polar sells it. Nothing can be bought until its key is set
+    // (`npx wrangler secret put POLAR_ACCESS_TOKEN`, and POLAR_WEBHOOK_SECRET for its notices).
+    // The product is "Thought Desk Pro" in the Polar organisation; an account on it may cost 3 dollars a month.
+    "POLAR_API": "https://api.polar.sh",
+    "POLAR_PRO_PRODUCTS": "8eaf37f2-04f5-40e2-b6f8-261d8a458e11",
+    "POLAR_PRO_YEARLY": "72f8ed0d-54c1-4bf2-9e4b-0fc89bc98aab",
+    "BILLING_RETURN_URL": "https://thoughtdesk.org/pro/welcome",
+    "ASSISTANT_PRO_MONTHLY_MICROUSD": "3000000",
+    // And at most 50 cents a day, so one day can't use up most of the month ("0": no daily limit).
+    // The free plan has no day of its own: its month is small already.
+    "ASSISTANT_PRO_DAILY_MICROUSD": "500000"
+    // Share to web (src/publish/publish.ts) is off here: it has no bucket (PUBLISHED) and no address
+    // (PAGES_ORIGIN) yet, and its routes answer 404 until both are set. `env.dev` below has them.
+    // Clerk's notice that a user was deleted (src/clerk.ts) is refused until its signing secret is set
+    // (`npx wrangler secret put CLERK_WEBHOOK_SECRET`).
+  },
+  "env": {
+    // For this computer only (`npm run dev`, `npm run test-relay`): the
+    // development Clerk instance and the Vite dev server's origin. It takes
+    // no route (wrangler would inherit the custom domain) and is never deployed.
+    // Wrangler inherits none of the bindings, migrations, bucket or vars above
+    // into an environment, so all of them repeat. The bucket has a name of its
+    // own: `wrangler dev` keeps it in a folder here, and nothing run from this
+    // environment can reach the real one.
+    "dev": {
+      "name": "thought-desk-cowork-dev",
+      "routes": [],
+      "workers_dev": false,
+      "durable_objects": {
+        "bindings": [
+          { "name": "Page", "class_name": "Page" },
+          { "name": "VAULT", "class_name": "Vault" },
+          { "name": "BUDGET", "class_name": "Budget" }
+        ]
+      },
+      "r2_buckets": [
+        { "binding": "SYNC_BLOBS", "bucket_name": "thoughtdesk-sync-dev" },
+        // Share to web (src/publish/publish.ts): what is published from this computer stays in a folder here.
+        { "binding": "PUBLISHED", "bucket_name": "thoughtdesk-published-dev" }
+      ],
+      "migrations": [
+        { "tag": "v1", "new_sqlite_classes": ["Page"] },
+        { "tag": "v2", "new_sqlite_classes": ["Vault"] },
+        { "tag": "v3", "new_sqlite_classes": ["Budget"] }
+      ],
+      "vars": {
+        "SUPABASE_URL": "https://nbzojbfkkpeisitbkwpg.supabase.co",
+        "SUPABASE_KEY": "sb_publishable_6W6p3hj5pIszsSA36NWUbQ_TXB4YwLD",
+        "CLERK_ISSUERS": "https://smiling-sunbird-3571.clerk.accounts.dev",
+        "APP_ORIGINS": "http://localhost:1420",
+        "SYNC_ACCESS": "everyone",
+        "SYNC_LIMIT_BYTES": "1073741824",
+        "SYNC_PRO_LIMIT_BYTES": "10737418240",
+        // The key for this computer goes in server/.dev.vars (ANTHROPIC_API_KEY=...), which git ignores.
+        "ASSISTANT_ACCESS": "everyone",
+        "ASSISTANT_MODEL": "claude-haiku-5-5",
+        "ASSISTANT_MONTHLY_MICROUSD": "100000",
+        "ASSISTANT_DAILY_MICROUSD": "10000000",
+        // Polar's sandbox (fake money): its key goes in server/.dev.vars as POLAR_ACCESS_TOKEN.
+        "POLAR_API": "https://sandbox-api.polar.sh",
+        "POLAR_PRO_PRODUCTS": "15e2bb72-fdda-4ba5-8938-456e0693bee1",
+        // The sandbox's "Thought Desk Pro (yearly)", $79 a year.
+        "POLAR_PRO_YEARLY": "07602ef3-05ec-4a62-bbcb-658d5458f401",
+        "BILLING_RETURN_URL": "https://thoughtdesk.org/pro/welcome",
+        "ASSISTANT_PRO_MONTHLY_MICROUSD": "3000000",
+        "ASSISTANT_PRO_DAILY_MICROUSD": "500000",
+        // Published pages are read at this address (a browser finds any name under .localhost on this computer).
+        "PAGES_ORIGIN": "http://pages.localhost:8787",
+        "PUBLISH_ACCESS": "everyone"
+      }
+    }
+  }
+}

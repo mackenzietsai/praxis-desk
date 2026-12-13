@@ -1,0 +1,23 @@
+node_modules
+dist
+src-tauri/target
+src-tauri/gen
+server-rust/target
+src-tauri/swift/td-icloud-cal
+*.app
+*.log
+test-results
+playwright-report
+test-results-site
+playwright-report-site
+.wrangler
+
+# Keys and secrets kept locally (Clerk, Supabase...): never committed.
+.env
+.env.*
+
+# The assistant key for a server run on this computer (server/.dev.vars).
+.dev.vars
+
+# The rendered marketing film (marketing/film makes it; see its scripts).
+marketing/*.mp4

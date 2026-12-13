@@ -1,0 +1,31 @@
+[package]
+name = "thought-desk-web"
+version = "0.10.2"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+description = "Praxis Desk WebUI server and Markdown source-of-truth engine (forked from Thought Desk)"
+
+[[bin]]
+name = "thought-desk-web"
+path = "../src-tauri/src/web_server.rs"
+
+[dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["full"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+tower-http = { version = "0.6", features = ["fs", "cors", "compression-gzip"] }
+notify = "7"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+rusqlite = { version = "0.33", features = ["bundled"] }
+uuid = { version = "=1.11.0", features = ["v4"] }
+sha2 = "0.10"
+flate2 = "1"
+zip = { version = "4", default-features = false, features = ["deflate-flate2"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

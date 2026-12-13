@@ -1,0 +1,69 @@
+{
+  "keys": {
+    "ctrl": "Ctrl",
+    "alt": "Alt"
+  },
+  "empty": {
+    "title": "Un escritorio despejado",
+    "body": "Crea una página para empezar a escribir. Todo se queda en este equipo.",
+    "newPage": "Nueva página"
+  },
+  "resizeSplit": "Cambiar tamaño de la vista dividida",
+  "filesAdded": {
+    "=1": "Se añadió “{name}” a Archivos",
+    "one": "Se añadió {count} archivo a Archivos",
+    "other": "Se añadieron {count} archivos a Archivos"
+  },
+  "movedToTrash": "“{title}” se movió a la papelera",
+  "confirm": "Confirmar",
+  "somethingWentWrong": "Algo salió mal",
+  "zoom": {
+    "level": "Zoom {level}",
+    "reset": "Restablecer"
+  },
+  "updates": {
+    "browserOnly": "Las actualizaciones se buscan en la aplicación instalada.",
+    "ready": "Thought Desk {version} está listo para instalarse",
+    "install": "Actualizar",
+    "upToDate": "Thought Desk está actualizado."
+  },
+  "dataFolder": {
+    "moving": "Moviendo tus notas…",
+    "chooseTitle": "Elige una carpeta para tus notas",
+    "openExisting": {
+      "title": "¿Abrir las notas de esa carpeta?",
+      "message": "{folder} ya contiene notas de Thought Desk. Thought Desk se reiniciará con esas notas en lugar de las que tienes abiertas, que se quedarán donde están. Para mover las notas que tienes abiertas, elige una carpeta vacía.",
+      "messageChanged": "{folder} ya contiene notas de Thought Desk, modificadas por última vez el {date}. Thought Desk se reiniciará con esas notas en lugar de las que tienes abiertas, que se quedarán donde están. Para mover las notas que tienes abiertas, elige una carpeta vacía.",
+      "confirm": "Abrir esas notas"
+    },
+    "move": {
+      "title": "¿Guardar tus notas en esta carpeta?",
+      "message": "Tus notas y archivos se copian a {folder} y Thought Desk se reinicia usándolos. La carpeta en la que están ahora conserva su copia como respaldo. No abras la misma carpeta desde dos equipos a la vez.",
+      "confirm": "Mover notas"
+    },
+    "cloud": {
+      "title": "Esta carpeta está en {service}",
+      "message": "No hay problema en una sola computadora. Nunca abras estas notas en dos computadoras a la vez: {service} puede dañar la base de datos. Las copias de seguridad se guardan aparte, en esta computadora.",
+      "confirm": "Continuar"
+    },
+    "keepDefault": {
+      "title": "¿Seguir usando esta carpeta?",
+      "message": "Thought Desk dejará de buscar la carpeta que elegiste y seguirá usando las notas de su propia carpeta, las que están abiertas ahora. No se toca nada de la carpeta que elegiste.",
+      "confirm": "Usar esta carpeta"
+    },
+    "moveBack": {
+      "title": "¿Volver a la carpeta propia de Thought Desk?",
+      "message": "Tus notas y archivos se copian de vuelta a la carpeta propia de Thought Desk, que se reinicia usándolos. La carpeta que elegiste conserva su copia, y las notas más antiguas de la carpeta de Thought Desk se apartan en una carpeta «{replaced}», sin eliminarse.",
+      "confirm": "Devolver notas"
+    },
+    "missing": "La carpeta de tus notas ({folder}) no está disponible, así que Thought Desk abrió su propia carpeta. Conecta la unidad y reinicia.",
+    "restart": "Reiniciar"
+  },
+  "backups": {
+    "restoring": "Restaurando la copia…",
+    "restored": "Se restauró la copia. Las notas que tenías antes están en la carpeta “{folder}” dentro de tu carpeta de notas.",
+    "restoreFailed": "No se pudo restaurar la copia, así que tus notas están como estaban. {reason}",
+    "damaged": "Tu base de datos de notas no pasó su comprobación, así que no se hizo ninguna copia nueva. Las copias que tienes se conservan.",
+    "show": "Ver copias"
+  }
+}
