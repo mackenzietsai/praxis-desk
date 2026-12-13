@@ -134,6 +134,8 @@ class UI {
   /** The form view whose "Share to web" sheet is open. */
   shareFormSheet = $state<{ dbId: string; viewId: string } | null>(null);
   newDatabase = $state<{ parentId: string | null; onCreated?: (id: string) => void } | null>(null);
+  /** Database id whose Customize Layout builder is open. */
+  customizeLayout = $state<string | null>(null);
   toasts = $state<Toast[]>([]);
   /** Page whose title should take focus once shown (new page, "Rename"). */
   focusTitle = $state<string | null>(null);
@@ -154,6 +156,7 @@ class UI {
       this.study !== null ||
       this.formula !== null ||
       this.newDatabase !== null ||
+      this.customizeLayout !== null ||
       this.liveSheet !== null ||
       this.inviteSheet !== null ||
       this.shareWebSheet !== null ||

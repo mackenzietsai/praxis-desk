@@ -6,7 +6,7 @@ import { api } from './api';
 import { toMarkdown, type JNode } from './markdown';
 import { titleOf } from './editor/page-link';
 import { buildExtensions } from './editor/extensions';
-import { store } from './store.svelte';
+import { store, pageShareUrl } from './store.svelte';
 import { ui, type MenuItem } from './ui.svelte';
 import { prefs } from './prefs.svelte';
 import { toDocx } from './docx';
@@ -121,11 +121,39 @@ function keepItem(id: string): MenuItem[] {
   return [{ label: t('assistant.keep'), icon: 'eye-off', checked: markedKept(id), action: () => setKept(id, !markedKept(id)) }];
 }
 
+async function copyPageLink(id: string) {
+  try {
+    const url = pageShareUrl(id);
+    await navigator.clipboard.writeText(url);
+    ui.toast('Link copied: ' + url);
+  } catch (e) {
+    ui.error(e);
+  }
+}
+
+async function copyPageFilePath(id: string) {
+  try {
+    const path = await api.getPagePath(id);
+    if (!path) {
+      ui.toast('File path unavailable yet');
+      return;
+    }
+    await navigator.clipboard.writeText(path);
+    ui.toast('Path copied: ' + path);
+  } catch (e) {
+    ui.error(e);
+  }
+}
+
 /** A database's menu: no sub-pages or document exports, but CSV. */
 function databaseMenuItems(id: string, sidebar: boolean): MenuItem[] {
   const page = store.byId.get(id)!;
   const view = databases.view(id, prefs.dbViews[id]);
   return [
+    { label: 'Copy link', icon: 'link', action: () => void copyPageLink(id) },
+    { label: 'Copy file path', icon: 'folder', action: () => void copyPageFilePath(id) },
+    { label: 'Customize layout', icon: 'sliders', action: () => (ui.customizeLayout = id) },
+    { separator: true },
     { label: page.favorite ? t('pages.menu.removeFromFavorites') : t('pages.menu.addToFavorites'), icon: 'star', action: () => store.toggleFavorite(id) },
     { label: t('pages.menu.openInNewTab'), icon: 'plus', hint: t('pages.menu.modClick', { mod: MOD }), action: () => void tabs.openPage(id) },
     { label: t('common.actions.openToTheSide'), icon: 'split', hint: t('pages.menu.altClick'), action: () => split.show(id) },
@@ -158,6 +186,12 @@ export function pageMenuItems(id: string, opts: { words?: number; sidebar?: bool
   if (!page) return [];
   if (page.kind === 'database') return databaseMenuItems(id, !!opts.sidebar);
   const items: MenuItem[] = [
+    { label: 'Copy link', icon: 'link', action: () => void copyPageLink(id) },
+    { label: 'Copy file path', icon: 'folder', action: () => void copyPageFilePath(id) },
+    ...(databases.rows[id]
+      ? [{ label: 'Customize layout', icon: 'sliders', action: () => (ui.customizeLayout = databases.rows[id].dbId) }]
+      : []),
+    { separator: true },
     {
       label: page.favorite ? t('pages.menu.removeFromFavorites') : t('pages.menu.addToFavorites'),
       icon: 'star',

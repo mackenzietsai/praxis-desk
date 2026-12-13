@@ -22,6 +22,29 @@ export interface Entry {
   id: string | null;
 }
 
+export function urlPageId(): string | null {
+  if (typeof window === 'undefined') return null;
+  const m = /^\/(?:p|page)\/([^/?#]+)/.exec(window.location.pathname);
+  if (m) return decodeURIComponent(m[1]);
+  const q = new URLSearchParams(window.location.search).get('p');
+  return q || null;
+}
+
+export function pageShareUrl(id: string): string {
+  if (typeof window === 'undefined') return `/p/${id}`;
+  return `${window.location.origin}/p/${id}`;
+}
+
+export function syncBrowserUrl(view: View, id: string | null) {
+  if (typeof window === 'undefined') return;
+  if (!window.location.protocol.startsWith('http')) return;
+  if (window.location.pathname.startsWith('/harness')) return;
+  const target = view === 'page' && id ? `/p/${encodeURIComponent(id)}` : '/';
+  if (window.location.pathname + window.location.search !== target) {
+    window.history.replaceState(null, '', target);
+  }
+}
+
 /** A tab's place and history (see tabs.svelte.ts). */
 export interface Nav {
   history: Entry[];
@@ -292,6 +315,12 @@ class Store {
     for (const id of Object.keys(prefs.expanded)) {
       if (!this.byId.has(id)) delete prefs.expanded[id];
     }
+    const deepId = urlPageId();
+    const deep = deepId ? this.byId.get(deepId) : undefined;
+    if (deep && !deep.deletedAt) {
+      this.open(deep.id);
+      return;
+    }
     const lastView = VIEWS.find((v) => v === prefs.lastView);
     if (lastView) {
       this.go(lastView);
@@ -366,6 +395,7 @@ class Store {
     prefs.lastView = 'page';
     // Reveal the page in the sidebar.
     for (const a of this.ancestors(id)) prefs.expanded[a.id] = true;
+    syncBrowserUrl('page', id);
     if (push) this.#push({ view: 'page', id });
   }
 
@@ -380,6 +410,7 @@ class Store {
     this.tag = null;
     this.courseId = null;
     prefs.lastView = view;
+    syncBrowserUrl(view, null);
     if (push) this.#push({ view, id: null });
   }
 
@@ -390,6 +421,7 @@ class Store {
     this.tag = name;
     this.courseId = null;
     this.currentId = null;
+    syncBrowserUrl('tag', name);
     if (push) this.#push({ view: 'tag', id: name });
   }
 
@@ -400,6 +432,7 @@ class Store {
     this.courseId = id;
     this.tag = null;
     this.currentId = null;
+    syncBrowserUrl('course', id);
     if (push) this.#push({ view: 'course', id });
   }
 

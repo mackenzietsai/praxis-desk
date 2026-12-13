@@ -729,6 +729,7 @@ impl Db {
         }
         let _ = conn.execute("ALTER TABLE pages ADD COLUMN cover TEXT", []);
         let _ = conn.execute("ALTER TABLE pages ADD COLUMN cover_pos REAL", []);
+        let _ = conn.execute("ALTER TABLE databases ADD COLUMN page_layout TEXT NOT NULL DEFAULT '{}'", []);
         Ok(())
     }
 

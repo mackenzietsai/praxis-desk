@@ -37,6 +37,13 @@ zip = { version = "4", default-features = false, features = ["deflate-flate2"] }
 getrandom = "0.2"
 # Wipes the vault key from memory (sync/crypto.rs, secrets.rs); already in the build.
 zeroize = "1"
+# WebUI server & .md Source-of-Truth engine
+axum = "0.8"
+tokio = { version = "1", features = ["full"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+tower-http = { version = "0.6", features = ["fs", "cors", "compression-gzip", "compression-br"] }
+notify = "7"
+reqwest = { version = "0.12", features = ["json", "rustls-tls"] }
 # The thoughtdesk:// link on the page the browser shows after signing in. It
 # only brings the window forward: single-instance's "deep-link" feature, which
 # would hand the link's text to the app, stays off (see main.rs).
@@ -69,13 +76,6 @@ keyring = { version = "3.6", features = ["sync-secret-service", "crypto-rust"] }
 # The web view's own object, to turn View Transitions off in its settings
 # (looks.rs). Already in the build through wry; the version wry uses.
 glib = "0.18"
-
-# WebUI server & .md Source-of-Truth engine
-axum = "0.8"
-tokio = { version = "1", features = ["full"] }
-tokio-stream = { version = "0.1", features = ["sync"] }
-tower-http = { version = "0.6", features = ["fs", "cors"] }
-notify = "7"
 
 [[bin]]
 name = "thought-desk-web"

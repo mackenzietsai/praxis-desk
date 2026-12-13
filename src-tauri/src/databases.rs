@@ -82,6 +82,7 @@ fn empty_object() -> Value {
 pub struct Database {
     pub id: String,
     pub description: String,
+    pub page_layout: Value,
     pub properties: Vec<SchemaItem>,
     pub views: Vec<SchemaItem>,
     pub automations: Vec<SchemaItem>,
@@ -267,15 +268,21 @@ fn items(conn: &Connection, table: &str, db_id: Option<&str>) -> Result<HashMap<
 }
 
 fn database_by_id(conn: &Connection, id: &str) -> Result<Database> {
-    let description: Option<String> = conn
-        .query_row("SELECT description FROM databases WHERE page_id = ?1", [id], |r| r.get(0))
+    let row: Option<(String, String)> = conn
+        .query_row(
+            "SELECT description, coalesce(page_layout, '{}') FROM databases WHERE page_id = ?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
         .optional()?;
-    let Some(description) = description else {
+    let Some((description, layout_raw)) = row else {
         return fail("Database not found");
     };
+    let page_layout = serde_json::from_str::<Value>(&layout_raw).unwrap_or_else(|_| serde_json::json!({}));
     Ok(Database {
         id: id.to_string(),
         description,
+        page_layout,
         properties: items(conn, "db_properties", Some(id))?.remove(id).unwrap_or_default(),
         views: items(conn, "db_views", Some(id))?.remove(id).unwrap_or_default(),
         automations: items(conn, "db_automations", Some(id))?.remove(id).unwrap_or_default(),
@@ -457,17 +464,25 @@ impl Db {
         let mut props = items(&conn, "db_properties", None)?;
         let mut views = items(&conn, "db_views", None)?;
         let mut automations = items(&conn, "db_automations", None)?;
-        let mut stmt = conn.prepare("SELECT page_id, description FROM databases")?;
-        let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+        let mut stmt = conn.prepare("SELECT page_id, description, coalesce(page_layout, '{}') FROM databases")?;
+        let rows = stmt.query_map([], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+            ))
+        })?;
         let mut out = Vec::new();
         for row in rows {
-            let (id, description) = row?;
+            let (id, description, layout_raw) = row?;
+            let page_layout = serde_json::from_str::<Value>(&layout_raw).unwrap_or_else(|_| serde_json::json!({}));
             out.push(Database {
                 properties: props.remove(&id).unwrap_or_default(),
                 views: views.remove(&id).unwrap_or_default(),
                 automations: automations.remove(&id).unwrap_or_default(),
                 id,
                 description,
+                page_layout,
             });
         }
         Ok(out)
@@ -595,6 +610,16 @@ impl Db {
         let tx = conn.transaction()?;
         live_database(&tx, id)?;
         tx.execute("UPDATE databases SET description = ?1 WHERE page_id = ?2", params![description, id])?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn save_page_layout(&self, id: &str, page_layout: &Value) -> Result<()> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        live_database(&tx, id)?;
+        let raw = serde_json::to_string(page_layout)?;
+        tx.execute("UPDATE databases SET page_layout = ?1 WHERE page_id = ?2", params![raw, id])?;
         tx.commit()?;
         Ok(())
     }

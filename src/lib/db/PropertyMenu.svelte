@@ -20,7 +20,7 @@
   import { NO_ROOM } from './freeze';
   import { t } from '../i18n';
   import { fmt } from '../i18n/format';
-  import type { DbView, NumberFormat, Property, PropertyType, RollupFn, SelectOption } from '../types';
+  import type { DbView, NumberFormat, PropVisibility, Property, PropertyType, RollupFn, SelectOption } from '../types';
 
   let {
     dbId,
@@ -51,8 +51,41 @@
   // The menu is for one property; inputs blurring as it closes still see it.
   const prop = untrack(() => propIn);
   let picking = $state(false);
+  let subMenu = $state<null | 'visibility' | 'relDb' | 'rollupRel' | 'rollupTarget' | 'rollupFn'>(null);
+  let relDbSearch = $state('');
   let nameInput = $state<HTMLInputElement>();
   const isTitle = $derived(prop.type === 'title');
+
+  const schema = $derived(databases.schemas[dbId]);
+  const layout = $derived(schema?.pageLayout ?? {});
+  const propVis: PropVisibility = $derived(layout.visibility?.[prop.id] ?? 'not_empty');
+  const isPinned = $derived((layout.pinned ?? []).includes(prop.id));
+  const inPanel = $derived((layout.panel ?? []).includes(prop.id));
+  const nonTitleProps = $derived(databases.props(dbId).filter((p) => p.type !== 'title'));
+  const propIdx = $derived(nonTitleProps.findIndex((p) => p.id === prop.id));
+  const VIS_LABELS: Record<PropVisibility, string> = {
+    always: 'Always show',
+    not_empty: 'Hide when empty',
+    hidden: 'Always hide',
+  };
+
+  function setVisibility(mode: PropVisibility) {
+    const next = { ...(layout.visibility ?? {}), [prop.id]: mode };
+    void databases.savePageLayout(dbId, { visibility: next });
+    subMenu = null;
+  }
+
+  function togglePinned() {
+    const cur = layout.pinned ?? [];
+    const next = cur.includes(prop.id) ? cur.filter((x) => x !== prop.id) : [...cur.slice(0, 3), prop.id];
+    void databases.savePageLayout(dbId, { pinned: next });
+  }
+
+  function togglePanel() {
+    const cur = layout.panel ?? [];
+    const next = cur.includes(prop.id) ? cur.filter((x) => x !== prop.id) : [...cur, prop.id];
+    void databases.savePageLayout(dbId, { panel: next });
+  }
 
   onMount(() => {
     nameInput?.focus();
@@ -158,7 +191,12 @@
   function chooseDatabase(id: string) {
     if (prop.config.back) void databases.linkBack(dbId, prop.id, false);
     config({ database: id, back: null });
+    subMenu = null;
   }
+
+  const filteredDbs = $derived(
+    otherDbs.filter((d) => !relDbSearch.trim() || (d.title || '').toLowerCase().includes(relDbSearch.trim().toLowerCase())),
+  );
 
   const groupedTypes = $derived(TYPE_GROUPS.map((g) => ({ g, items: TYPES.filter((info) => info.group === g && info.type !== 'title') })));
 </script>
@@ -177,6 +215,84 @@
           <span class="hint">{info.hint}</span>
         </button>
       {/each}
+    {/each}
+  {:else if subMenu === 'visibility'}
+    <div class="pop-head">
+      <button class="back" onclick={() => (subMenu = null)}><Icon name="chevron-left" size={13} /> Property visibility</button>
+    </div>
+    <button class="pop-item" class:active={propVis === 'always'} onclick={() => setVisibility('always')}>
+      <Icon name="eye" size={15} />
+      <span class="grow">Always show</span>
+      {#if propVis === 'always'}<Icon name="check" size={13} />{/if}
+    </button>
+    <button class="pop-item" class:active={propVis === 'not_empty'} onclick={() => setVisibility('not_empty')}>
+      <Icon name="minus" size={15} />
+      <span class="grow">Hide when empty</span>
+      {#if propVis === 'not_empty'}<Icon name="check" size={13} />{/if}
+    </button>
+    <button class="pop-item" class:active={propVis === 'hidden'} onclick={() => setVisibility('hidden')}>
+      <Icon name="eye-off" size={15} />
+      <span class="grow">Always hide</span>
+      {#if propVis === 'hidden'}<Icon name="check" size={13} />{/if}
+    </button>
+  {:else if subMenu === 'relDb'}
+    <div class="pop-head">
+      <button class="back" onclick={() => (subMenu = null)}><Icon name="chevron-left" size={13} /> {t('dbEdit.relation.linksTo')}</button>
+    </div>
+    <div class="name-row">
+      <input class="pop-input" bind:value={relDbSearch} placeholder="Search databases..." aria-label="Search databases" />
+    </div>
+    <div class="sub-scroll">
+      {#each filteredDbs as d (d.id)}
+        <button class="pop-item" class:active={d.id === prop.config.database} onclick={() => chooseDatabase(d.id)}>
+          <Icon name="database" size={14} />
+          <span class="grow">{d.id === dbId ? t('dbEdit.relation.thisDatabase', { name: d.title || t('common.untitled') }) : d.title || t('common.untitled')}</span>
+          {#if d.id === prop.config.database}<Icon name="check" size={13} />{/if}
+        </button>
+      {/each}
+    </div>
+  {:else if subMenu === 'rollupRel'}
+    <div class="pop-head">
+      <button class="back" onclick={() => (subMenu = null)}><Icon name="chevron-left" size={13} /> {t('dbEdit.rollup.relation')}</button>
+    </div>
+    {#each relations as r (r.id)}
+      <button class="pop-item" class:active={r.id === prop.config.relation} onclick={() => { config({ relation: r.id, target: undefined }); subMenu = null; }}>
+        <Icon name="relation" size={14} />
+        <span class="grow">{r.name}</span>
+        {#if r.id === prop.config.relation}<Icon name="check" size={13} />{/if}
+      </button>
+    {/each}
+  {:else if subMenu === 'rollupTarget'}
+    <div class="pop-head">
+      <button class="back" onclick={() => (subMenu = null)}><Icon name="chevron-left" size={13} /> {t('dbEdit.rollup.property')}</button>
+    </div>
+    <button class="pop-item" class:active={!prop.config.target} onclick={() => { config({ target: '' }); subMenu = null; }}>
+      <span class="grow">{t('dbEdit.rollup.countRows')}</span>
+      {#if !prop.config.target}<Icon name="check" size={13} />{/if}
+    </button>
+    {#each rollupTargets as target (target.id)}
+      <button class="pop-item" class:active={target.id === prop.config.target} onclick={() => { config({ target: target.id }); subMenu = null; }}>
+        <span class="grow">{target.name}</span>
+        {#if target.id === prop.config.target}<Icon name="check" size={13} />{/if}
+      </button>
+    {/each}
+  {:else if subMenu === 'rollupFn'}
+    <div class="pop-head">
+      <button class="back" onclick={() => (subMenu = null)}><Icon name="chevron-left" size={13} /> {t('dbEdit.rollup.calculate')}</button>
+    </div>
+    {#each ROLLUP_FNS as f (f.key)}
+      <button
+        class="pop-item"
+        class:active={(prop.config.fn ?? 'count') === f.key}
+        onclick={() => {
+          const fn = f.key as RollupFn;
+          config(fn === 'percentDone' || fn === 'percentChecked' ? { fn, format: 'percent', display: 'bar', max: 100 } : { fn });
+          subMenu = null;
+        }}
+      >
+        <span class="grow">{f.label}</span>
+        {#if (prop.config.fn ?? 'count') === f.key}<Icon name="check" size={13} />{/if}
+      </button>
     {/each}
   {:else}
     <div class="name-row">
@@ -300,13 +416,12 @@
       </div>
     {:else if prop.type === 'relation'}
       <div class="pop-sep"></div>
-      <div class="pop-row">
-        <span class="label">{t('dbEdit.relation.linksTo')}</span>
-        <select class="pop-input small" value={prop.config.database ?? ''} onchange={(e) => chooseDatabase((e.currentTarget as HTMLSelectElement).value)}>
-          <option value="" disabled>{t('dbEdit.relation.chooseDatabase')}</option>
-          {#each otherDbs as d (d.id)}<option value={d.id}>{iconText(d.icon) ? `${iconText(d.icon)} ` : ''}{d.id === dbId ? t('dbEdit.relation.thisDatabase', { name: d.title || t('common.untitled') }) : d.title || t('common.untitled')}</option>{/each}
-        </select>
-      </div>
+      <button class="pop-item" onclick={() => { relDbSearch = ''; subMenu = 'relDb'; }}>
+        <Icon name="database" size={15} />
+        <span class="grow">{t('dbEdit.relation.linksTo')}</span>
+        <span class="hint">{store.byId.get(prop.config.database ?? '')?.title || t('dbEdit.relation.chooseDatabase')}</span>
+        <Icon name="chevron-right" size={13} />
+      </button>
       {#if prop.config.database}
         <div class="pop-row">
           <span class="label"
@@ -383,6 +498,49 @@
         {/if}
       {/if}
     {/if}
+    {#if !isTitle}
+      <div class="pop-sep"></div>
+      <button class="pop-item" onclick={() => (subMenu = 'visibility')}>
+        <Icon name="eye" size={15} />
+        <span class="grow">Property visibility</span>
+        <span class="hint">{VIS_LABELS[propVis]}</span>
+        <Icon name="chevron-right" size={13} />
+      </button>
+      <button class="pop-item" onclick={togglePinned}>
+        <Icon name={isPinned ? 'pin-off' : 'pin'} size={15} />
+        <span class="grow">{isPinned ? 'Unpin from header' : 'Pin to header'}</span>
+      </button>
+      <button class="pop-item" onclick={togglePanel}>
+        <Icon name="split" size={15} />
+        <span class="grow">{inPanel ? 'Move to main page' : 'Move to side panel'}</span>
+      </button>
+      <button
+        class="pop-item"
+        disabled={propIdx <= 0}
+        onclick={() => databases.movePropertyStep(dbId, prop.id, -1)}
+      >
+        <Icon name="arrow-up" size={15} />
+        <span class="grow">Move up</span>
+      </button>
+      <button
+        class="pop-item"
+        disabled={propIdx < 0 || propIdx >= nonTitleProps.length - 1}
+        onclick={() => databases.movePropertyStep(dbId, prop.id, 1)}
+      >
+        <Icon name="arrow-down" size={15} />
+        <span class="grow">Move down</span>
+      </button>
+      <button
+        class="pop-item"
+        onclick={() => {
+          onclose();
+          ui.customizeLayout = dbId;
+        }}
+      >
+        <Icon name="sliders" size={15} />
+        <span class="grow">Customize layout</span>
+      </button>
+    {/if}
     <div class="pop-sep"></div>
     <button class="pop-item" onclick={() => insert(-1)}><Icon name="arrow-left" size={15} /><span class="grow">{t('dbEdit.property.insertLeft')}</span></button>
     <button class="pop-item" onclick={() => insert(1)}><Icon name="arrow-right" size={15} /><span class="grow">{t('dbEdit.property.insertRight')}</span></button>
@@ -410,36 +568,23 @@
 </Popover>
 
 {#snippet rollup()}
-  <div class="pop-row">
-    <span class="label">{t('dbEdit.rollup.relation')}</span>
-    <select class="pop-input small" value={prop.config.relation ?? ''} onchange={(e) => config({ relation: (e.currentTarget as HTMLSelectElement).value, target: undefined })}>
-      <option value="" disabled>{relations.length ? t('dbEdit.rollup.choose') : t('dbEdit.rollup.addRelationFirst')}</option>
-      {#each relations as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
-    </select>
-  </div>
+  <button class="pop-item" onclick={() => (subMenu = 'rollupRel')}>
+    <span class="grow">{t('dbEdit.rollup.relation')}</span>
+    <span class="hint">{rollupRel?.name || t('dbEdit.rollup.choose')}</span>
+    <Icon name="chevron-right" size={13} />
+  </button>
   {#if rollupRel}
-    <div class="pop-row">
-      <span class="label">{t('dbEdit.rollup.property')}</span>
-      <select class="pop-input small" value={prop.config.target ?? ''} onchange={(e) => config({ target: (e.currentTarget as HTMLSelectElement).value })}>
-        <option value="">{t('dbEdit.rollup.countRows')}</option>
-        {#each rollupTargets as target (target.id)}<option value={target.id}>{target.name}</option>{/each}
-      </select>
-    </div>
+    <button class="pop-item" onclick={() => (subMenu = 'rollupTarget')}>
+      <span class="grow">{t('dbEdit.rollup.property')}</span>
+      <span class="hint">{rollupTargets.find((x) => x.id === prop.config.target)?.name || t('dbEdit.rollup.countRows')}</span>
+      <Icon name="chevron-right" size={13} />
+    </button>
   {/if}
-  <div class="pop-row">
-    <span class="label">{t('dbEdit.rollup.calculate')}</span>
-    <select
-      class="pop-input small"
-      value={prop.config.fn ?? 'count'}
-      onchange={(e) => {
-        const fn = (e.currentTarget as HTMLSelectElement).value as RollupFn;
-        // A share of done or checked rows reads best as a progress bar.
-        config(fn === 'percentDone' || fn === 'percentChecked' ? { fn, format: 'percent', display: 'bar', max: 100 } : { fn });
-      }}
-    >
-      {#each ROLLUP_FNS as f (f.key)}<option value={f.key}>{f.label}</option>{/each}
-    </select>
-  </div>
+  <button class="pop-item" onclick={() => (subMenu = 'rollupFn')}>
+    <span class="grow">{t('dbEdit.rollup.calculate')}</span>
+    <span class="hint">{ROLLUP_FNS.find((f) => f.key === (prop.config.fn ?? 'count'))?.label ?? 'Count'}</span>
+    <Icon name="chevron-right" size={13} />
+  </button>
 {/snippet}
 
 {#if colorFor}
@@ -592,5 +737,9 @@
   }
   .swatch-pop {
     padding: 6px;
+  }
+  .sub-scroll {
+    max-height: 260px;
+    overflow-y: auto;
   }
 </style>

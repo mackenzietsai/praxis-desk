@@ -563,10 +563,47 @@ export interface DbView {
   sortKey: string;
 }
 
+export type PropVisibility = 'always' | 'not_empty' | 'hidden';
+
+export interface PageLayoutSection {
+  id: string;
+  name: string;
+  properties: string[];
+}
+
+export interface PageLayoutConfig {
+  structure?: 'simple' | 'tabbed';
+  showIcons?: boolean;
+  showLabels?: boolean;
+  fullWidth?: boolean;
+  inlineComments?: boolean;
+  pageDiscussions?: boolean;
+  databaseTemplates?: boolean;
+  /** Up to 4 property ids pinned in Heading below title. */
+  pinned?: string[];
+  /** Per-property visibility override: always | not_empty | hidden */
+  visibility?: Record<string, PropVisibility>;
+  /** Relation property ids shown in the Relations group module. */
+  relationGroup?: string[];
+  /** Which preview property ids each relation card shows inline. */
+  relationCardProps?: Record<string, string[]>;
+  /** Relations shown in compact bottom section (e.g. Blocked by, Is blocking). */
+  relationCompact?: string[];
+  /** Property ids placed in the collapsible right side panel. */
+  panel?: string[];
+  /** Whether the right side panel starts open in Tabbed view. */
+  panelOpen?: boolean;
+  /** Custom tabs for Tabbed layout beyond Content / Following Tasks. */
+  tabs?: { id: string; name: string; kind: 'content' | 'relation' | 'properties'; relationProp?: string }[];
+  /** Optional named sections inside Property group. */
+  sections?: PageLayoutSection[];
+}
+
 /** A database's schema; its title and icon are its page's. */
 export interface DatabaseSchema {
   id: string;
   description: string;
+  pageLayout?: PageLayoutConfig;
   properties: Property[];
   views: DbView[];
   automations: Automation[];

@@ -1297,6 +1297,36 @@ class Databases {
     for (const v of this.views(dbId)) if (viewId === null || v.id === viewId) this.updateView(dbId, v.id, { template: templateId });
   }
 
+  /** Apply an existing template's properties and metadata to an existing row, returning template content. */
+  async applyTemplateToRow(rowId: string, templateId: string): Promise<string> {
+    const row = this.rows[rowId];
+    const tpl = this.rows[templateId];
+    if (!row || !tpl) return '';
+    const tplMeta = store.byId.get(templateId);
+    const rowMeta = store.byId.get(rowId);
+    const props = this.props(row.dbId);
+    const changes: CellSet[] = [];
+    for (const p of props) {
+      if (p.type === 'title') continue;
+      const tv = tpl.cells[p.id];
+      const cur = row.cells[p.id];
+      const curEmpty = cur === null || cur === undefined || cur === '' || (Array.isArray(cur) && cur.length === 0);
+      if (tv !== undefined && tv !== null && tv !== '' && curEmpty) {
+        changes.push({ row, prop: p, value: structuredClone($state.snapshot(tv)) as CellValue });
+      }
+    }
+    if (changes.length) this.set(changes, { undo: false });
+    if (tplMeta) {
+      const patch: Record<string, string> = {};
+      if (!rowMeta?.icon && tplMeta.icon) patch.icon = tplMeta.icon;
+      if (!rowMeta?.cover && tplMeta.cover) patch.cover = tplMeta.cover;
+      if (!rowMeta?.title?.trim() && tplMeta.title?.trim()) patch.title = tplMeta.title;
+      if (Object.keys(patch).length) store.update(rowId, patch, { immediate: true });
+    }
+    const tplPage = await api.getPage(templateId);
+    return tplPage.content || '';
+  }
+
   // -------------------------------------------------------------- sub-items
 
   /** The relation that holds each row's parent, and its twin listing sub-items. */
@@ -1678,6 +1708,45 @@ class Databases {
     };
     if (immediate) send();
     else this.#propTimers.set(key, setTimeout(send, 400));
+  }
+
+  /** Reorder a property inside `dbId` using index or neighbor ids. */
+  reorderProperty(dbId: string, propId: string, afterId: string | null, beforeId: string | null) {
+    const p = this.prop(dbId, propId);
+    if (!p || p.id === propId && afterId === propId) return;
+    const list = this.props(dbId);
+    const a = afterId ? (list.find((x) => x.id === afterId)?.sortKey ?? null) : null;
+    const b = beforeId ? (list.find((x) => x.id === beforeId)?.sortKey ?? null) : null;
+    const nextKey = keyBetween(a, b);
+    this.updateProperty(dbId, propId, { sortKey: nextKey }, { immediate: true });
+  }
+
+  /** Shift a property one slot up (-1) or down (+1) among non-title properties. */
+  movePropertyStep(dbId: string, propId: string, delta: -1 | 1) {
+    const props = this.props(dbId).filter((p) => p.type !== 'title');
+    const idx = props.findIndex((p) => p.id === propId);
+    const target = idx + delta;
+    if (idx < 0 || target < 0 || target >= props.length) return;
+    if (delta < 0) {
+      const prev = target > 0 ? props[target - 1].id : this.props(dbId).find((p) => p.type === 'title')?.id ?? null;
+      this.reorderProperty(dbId, propId, prev, props[target].id);
+    } else {
+      const next = target + 1 < props.length ? props[target + 1].id : null;
+      this.reorderProperty(dbId, propId, props[target].id, next);
+    }
+  }
+
+  /** Save database-wide Customize Layout settings. */
+  async savePageLayout(dbId: string, patch: Partial<import('./types').PageLayoutConfig> | null) {
+    const schema = this.schemas[dbId];
+    if (!schema) return;
+    const next = patch === null ? {} : { ...(schema.pageLayout ?? {}), ...patch };
+    schema.pageLayout = next;
+    try {
+      await api.savePageLayout(dbId, $state.snapshot(next) as import('./types').PageLayoutConfig);
+    } catch (e) {
+      ui.error(e);
+    }
   }
 
   /** Changes a property's name or settings (saved shortly after). */

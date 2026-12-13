@@ -11,7 +11,7 @@ import { prefs } from './prefs.svelte';
 import { planner } from './planner.svelte';
 import { assistantAvailable } from './assistant/flag';
 import { assistantName } from './assistant/face.svelte';
-import { store, VIEWS, type AppView, type Entry, type Nav, type View } from './store.svelte';
+import { store, VIEWS, urlPageId, type AppView, type Entry, type Nav, type View } from './store.svelte';
 
 export interface Tab {
   id: string;
@@ -74,16 +74,30 @@ class Tabs {
   /** Brings back last run's tabs, once the store has loaded (which already
    *  showed the last place). Then remembers them as they change. */
   init() {
+    const deepId = urlPageId();
+    const deepValid = deepId ? (() => { const p = store.byId.get(deepId); return !!p && !p.deletedAt; })() : false;
     const saved = prefs.tabs.filter((entry) => KNOWN_VIEWS.has(entry.view) && (entry.view !== 'assistant' || assistantAvailable()));
     if (saved.length) {
       this.list = saved.map((entry) => ({ ...fresh({ view: entry.view as View, id: entry.target }, entry.live), id: entry.id }));
-      this.activeId = (this.list.find((tab) => tab.id === prefs.activeTab) ?? this.list[this.list.length - 1]).id;
+      if (deepValid && deepId) {
+        const existing = this.list.find((tab) => tab.place.view === 'page' && tab.place.id === deepId);
+        if (existing) {
+          this.activeId = existing.id;
+        } else {
+          const tab = fresh({ view: 'page', id: deepId });
+          this.list = [...this.list, tab];
+          this.activeId = tab.id;
+        }
+      } else {
+        this.activeId = (this.list.find((tab) => tab.id === prefs.activeTab) ?? this.list[this.list.length - 1]).id;
+      }
       const active = this.active!;
       const nav = active.nav!;
       active.nav = null;
       store.loadNav(nav);
     } else {
-      const tab = fresh(store.place);
+      const startPlace: Entry = deepValid && deepId ? { view: 'page', id: deepId } : store.place;
+      const tab = fresh(startPlace);
       tab.nav = null;
       this.list = [tab];
       this.activeId = tab.id;

@@ -75,11 +75,20 @@ struct AppState {
     db: Arc<Db>,
     md_dir: PathBuf,
     data_dir: PathBuf,
+    dist_dir: PathBuf,
     prefs_path: PathBuf,
     recent_writes: RecentWrites,
     events_tx: broadcast::Sender<MdChangeEvent>,
     import: Arc<import::Import>,
     export: Arc<export::Export>,
+}
+
+async fn serve_spa_index(State(st): State<AppState>) -> Response {
+    let idx = st.dist_dir.join("index.html");
+    match tokio::fs::read_to_string(&idx).await {
+        Ok(html) => Html(html).into_response(),
+        Err(_) => (StatusCode::NOT_FOUND, "index.html not found").into_response(),
+    }
 }
 
 fn json_ok<T: serde::Serialize>(val: T) -> Response {
@@ -486,6 +495,26 @@ async fn rpc_dispatch(
                 Err(e) => json_err(e.0),
             }
         }
+        "save_page_layout" => {
+            let id = s_arg(&args, "id");
+            let layout = args.get("pageLayout").cloned().unwrap_or_else(|| json!({}));
+            match db.save_page_layout(&id, &layout) {
+                Ok(()) => json_ok(Value::Null),
+                Err(e) => json_err(e.0),
+            }
+        }
+        "get_page_path" => {
+            let id = s_arg(&args, "id");
+            let existing = crate::md_store::find_md_by_id(md_dir, &id);
+            let path = existing.or_else(|| {
+                write_page_to_md(db, md_dir, recent, &id);
+                crate::md_store::find_md_by_id(md_dir, &id)
+            });
+            match path {
+                Some(p) => json_ok(p.to_string_lossy().to_string()),
+                None => json_ok(Value::Null),
+            }
+        }
         "save_property" => {
             let db_id = s_arg(&args, "dbId");
             let prop: SchemaItem = match serde_json::from_value(
@@ -829,6 +858,7 @@ async fn main() {
         db,
         md_dir: md_dir.clone(),
         data_dir: data_dir.clone(),
+        dist_dir: dist_dir.clone(),
         prefs_path: data_dir.join("prefs.json"),
         recent_writes,
         events_tx,
@@ -840,6 +870,8 @@ async fn main() {
 
     let app = Router::new()
         .route("/api/health", get(health))
+        .route("/p/{id}", get(serve_spa_index))
+        .route("/page/{id}", get(serve_spa_index))
         .route("/api/prefs", get(get_prefs).post(save_prefs))
         .route("/api/import/upload", post(upload_import_zip))
         .route("/api/calendar/status", get(calendar_status))

@@ -276,6 +276,7 @@ fn main() {
             commands::list_rows_head,
             commands::create_database,
             commands::update_database,
+            commands::save_page_layout,
             commands::save_property,
             commands::delete_property,
             commands::save_view,

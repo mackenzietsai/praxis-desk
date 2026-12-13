@@ -9,7 +9,8 @@
   import Icon from './Icon.svelte';
   import NavRow from './NavRow.svelte';
   import SyncStatus from '../ui/SyncStatus.svelte';
-  import { store } from '../store.svelte';
+  import { api } from '../api';
+  import { store, pageShareUrl } from '../store.svelte';
   import { ui } from '../ui.svelte';
   import { relativeWhen } from '../time';
   import { pageMenuItems } from '../page-actions';
@@ -99,6 +100,39 @@
           <Icon name="cards" size={14} stroke={2} /> {t('shell.titleBar.study', { count: deck.due + deck.fresh })}
         </button>
       {/if}
+      <button
+        class="icon-btn"
+        onclick={async () => {
+          const url = pageShareUrl(page.id);
+          try {
+            await navigator.clipboard.writeText(url);
+            ui.toast('Link copied: ' + url);
+          } catch (e) {
+            ui.error(e);
+          }
+        }}
+        data-tip="Copy page link"
+        aria-label="Copy page link"
+      >
+        <Icon name="link" size={15} />
+      </button>
+      <button
+        class="icon-btn"
+        onclick={async () => {
+          try {
+            const p = await api.getPagePath(page.id);
+            if (!p) { ui.toast('File path unavailable yet'); return; }
+            await navigator.clipboard.writeText(p);
+            ui.toast('File path copied: ' + p);
+          } catch (e) {
+            ui.error(e);
+          }
+        }}
+        data-tip="Copy local .md file path"
+        aria-label="Copy local .md file path"
+      >
+        <Icon name="folder" size={15} />
+      </button>
       <button
         class="icon-btn"
         class:on={!!page.favorite}

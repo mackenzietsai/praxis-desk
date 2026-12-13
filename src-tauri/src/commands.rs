@@ -835,6 +835,11 @@ pub fn update_database(db: State<Db>, id: String, description: String) -> Result
 }
 
 #[tauri::command(async)]
+pub fn save_page_layout(db: State<Db>, id: String, page_layout: serde_json::Value) -> Result<()> {
+    db.save_page_layout(&id, &page_layout)
+}
+
+#[tauri::command(async)]
 pub fn save_property(db: State<Db>, db_id: String, property: SchemaItem) -> Result<()> {
     db.save_property(&db_id, property)
 }

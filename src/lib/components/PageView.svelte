@@ -5,6 +5,11 @@
   import Editor from '../editor/Editor.svelte';
   import TagRow from '../ui/TagRow.svelte';
   import RowProperties from '../db/RowProperties.svelte';
+  import Value from '../db/Value.svelte';
+  import CellEditor from '../db/CellEditor.svelte';
+  import PropertyMenu from '../db/PropertyMenu.svelte';
+  import { docOf } from '../page-actions';
+  import { typeInfo } from '../db/schema';
   import { databases } from '../databases.svelte';
   import { api, fileUrl, normalizeFileUrl } from '../api';
   import { randomIcon } from '../page-icon';
@@ -70,6 +75,37 @@
   let editor = $state<{ focusStart(): void; focusEnd(): void; start(content: JSONContent[]): void; insertDatabase(id: string): void }>();
   /** The body is empty: offer ways to start it. */
   let empty = $state(false);
+  let activeRowTab = $state('content');
+
+  const row = $derived(databases.rows[page.id]);
+  const dbId = $derived(row?.dbId ?? '');
+  const layout = $derived(dbId ? (databases.schemas[dbId]?.pageLayout ?? {}) : {});
+  const structure = $derived(layout.structure ?? 'simple');
+  const dbTemplates = $derived(dbId && layout.databaseTemplates !== false ? databases.templatesOf(dbId) : []);
+  const panelPropIds = $derived(structure === 'tabbed' ? (layout.panel ?? []) : []);
+  const panelProps = $derived(
+    dbId
+      ? panelPropIds.map((id) => databases.prop(dbId, id)).filter((p): p is NonNullable<typeof p> => !!p && p.type !== 'title')
+      : [],
+  );
+  let sideOpen = $state(true);
+  let sideEdit = $state<{ prop: NonNullable<ReturnType<typeof databases.prop>>; el: Element } | null>(null);
+  let sideMenu = $state<{ prop: NonNullable<ReturnType<typeof databases.prop>>; el: Element } | null>(null);
+
+  $effect(() => {
+    void page.id;
+    sideOpen = layout.panelOpen !== false;
+    activeRowTab = 'content';
+    sideEdit = null;
+    sideMenu = null;
+  });
+
+  async function applyRowTemplate(templateId: string) {
+    if (!row) return;
+    const raw = await databases.applyTemplateToRow(row.id, templateId);
+    const parsed = docOf(raw);
+    if (parsed.content?.length) editor?.start(parsed.content as JSONContent[]);
+  }
 
   function useStarter(s: Starter) {
     // A page with no name yet takes the starter's.
@@ -182,7 +218,8 @@
   }
 </script>
 
-<article class="page" class:full={meta?.fullWidth}>
+<div class="page-layout-wrap" class:has-panel={panelProps.length > 0 && sideOpen}>
+<article class="page" class:full={meta?.fullWidth || layout.fullWidth}>
   {#if pageCover}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="page-cover" class:repositioning onmousedown={startReposition}>
@@ -277,30 +314,103 @@
   {/if}
 
   {#if databases.rows[page.id]}
-    <RowProperties rowId={page.id} />
+    <RowProperties
+      rowId={page.id}
+      bind:activeTab={activeRowTab}
+      showSideToggle={panelProps.length > 0}
+      {sideOpen}
+      onToggleSide={() => (sideOpen = !sideOpen)}
+    />
   {/if}
 
   <!-- Sync's documents becoming ready (or going away) builds the editor again -->
-  {#key syncState.generation}
-    <Editor bind:this={editor} {page} {onstats} onempty={(e) => (empty = e)} />
-  {/key}
+  {#if activeRowTab === 'content'}
+    {#key syncState.generation}
+      <Editor bind:this={editor} {page} {onstats} onempty={(e) => (empty = e)} />
+    {/key}
 
-  {#if empty}
-    <div class="starters" aria-label={t('pages.starters.region')}>
-      <span class="starters-label">{t('pages.starters.startWith')}</span>
-      {#each STARTERS as s (s.key)}
-        <button class="starter" onclick={() => useStarter(s)} data-tip={s.hint}><span class="starter-icon"><PageIcon icon={s.icon} /></span>{s.label}</button>
-      {/each}
-      <button class="starter" onclick={startDatabase} data-tip={t('pages.starters.databaseHint')}><Icon name="database" size={14} />{t('pages.starters.database')}</button>
-    </div>
+    {#if empty && row && dbTemplates.length > 0}
+      <div class="starters db-tpls" aria-label="Database templates">
+        <span class="starters-label">Templates:</span>
+        {#each dbTemplates.slice(0, 8) as tpl (tpl.id)}
+          {@const tp = store.byId.get(tpl.id)}
+          <button class="starter" onclick={() => void applyRowTemplate(tpl.id)}>
+            {#if tp?.icon}<span class="starter-icon"><PageIcon icon={tp.icon} /></span>{:else}<Icon name="template" size={13} />{/if}
+            <span>{tp?.title || t('common.untitled')}</span>
+          </button>
+        {/each}
+        <button class="starter" onclick={() => void databases.newTemplate(dbId)}>
+          <Icon name="plus" size={13} />
+          <span>New template</span>
+        </button>
+      </div>
+    {:else if empty}
+      <div class="starters" aria-label={t('pages.starters.region')}>
+        <span class="starters-label">{t('pages.starters.startWith')}</span>
+        {#each STARTERS as s (s.key)}
+          <button class="starter" onclick={() => useStarter(s)} data-tip={s.hint}><span class="starter-icon"><PageIcon icon={s.icon} /></span>{s.label}</button>
+        {/each}
+        <button class="starter" onclick={startDatabase} data-tip={t('pages.starters.databaseHint')}><Icon name="database" size={14} />{t('pages.starters.database')}</button>
+      </div>
+    {/if}
   {/if}
 
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="tail" onclick={onTailClick}></div>
 </article>
 
+{#if row && panelProps.length > 0 && sideOpen}
+  <aside class="page-side-panel" aria-label="Property panel">
+    <div class="side-panel-head">
+      <span>Details</span>
+      <button type="button" class="side-close" onclick={() => (sideOpen = false)} title="Collapse panel">
+        <Icon name="chevrons-left" size={13} />
+      </button>
+    </div>
+    {#each panelProps as sp (sp.id)}
+      <div class="side-prop-row">
+        <button
+          type="button"
+          class="side-prop-name"
+          onclick={(e) => (sideMenu = { prop: sp, el: e.currentTarget as Element })}
+          oncontextmenu={(e) => { e.preventDefault(); sideMenu = { prop: sp, el: e.currentTarget as Element }; }}
+        >
+          <Icon name={typeInfo(sp.type).icon} size={13} />
+          <span>{sp.name}</span>
+        </button>
+        <button
+          type="button"
+          class="side-prop-val"
+          onclick={(e) => (sideEdit = { prop: sp, el: e.currentTarget as Element })}
+        >
+          <Value {dbId} {row} prop={sp} />
+          {#if row.cells[sp.id] === undefined || row.cells[sp.id] === null || row.cells[sp.id] === '' || (Array.isArray(row.cells[sp.id]) && (row.cells[sp.id] as unknown[]).length === 0)}
+            <span class="empty-val">Empty</span>
+          {/if}
+        </button>
+      </div>
+    {/each}
+  </aside>
+{/if}
+</div>
+
+{#if sideEdit && row}
+  <CellEditor {dbId} {row} prop={sideEdit.prop} anchor={sideEdit.el} onclose={() => (sideEdit = null)} />
+{/if}
+{#if sideMenu}
+  <PropertyMenu {dbId} prop={sideMenu.prop} anchor={sideMenu.el} onclose={() => (sideMenu = null)} />
+{/if}
+
 <style>
+  .page-layout-wrap {
+    display: flex;
+    align-items: flex-start;
+    width: 100%;
+    min-height: 100%;
+  }
   .page {
+    flex: 1;
+    min-width: 0;
     width: 100%;
     max-width: calc(var(--page-width) + 2 * var(--page-pad));
     margin: 0 auto;
@@ -563,5 +673,74 @@
   }
   .starter-icon {
     font-size: 13px;
+  }
+  .page-side-panel {
+    width: 280px;
+    flex: none;
+    position: sticky;
+    top: 16px;
+    margin: 24px 20px 24px 0;
+    padding: 14px;
+    border-radius: var(--r-md);
+    border: 1px solid var(--hairline);
+    background: var(--bg-2);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .side-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: var(--fw-600);
+    color: var(--text-2);
+  }
+  .side-close {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: var(--r-xs);
+    color: var(--text-3);
+  }
+  .side-close:hover {
+    background: var(--fill);
+    color: var(--text);
+  }
+  .side-prop-row {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .side-prop-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 4px;
+    border-radius: var(--r-xs);
+    font-size: 12px;
+    color: var(--text-3);
+    text-align: left;
+  }
+  .side-prop-name:hover {
+    background: var(--fill);
+    color: var(--text);
+  }
+  .side-prop-val {
+    display: flex;
+    align-items: center;
+    min-height: 26px;
+    padding: 2px 6px;
+    border-radius: var(--r-xs);
+    font-size: var(--fs-ui);
+    text-align: left;
+  }
+  .side-prop-val:hover {
+    background: var(--fill);
+  }
+  .empty-val {
+    color: var(--text-3);
+    font-size: 12px;
   }
 </style>

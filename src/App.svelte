@@ -79,6 +79,7 @@
   import DatabaseView from './lib/db/DatabaseView.svelte';
   import FormulaEditor from './lib/db/FormulaEditor.svelte';
   import NewDatabaseSheet from './lib/db/NewDatabaseSheet.svelte';
+  import CustomizeLayoutModal from './lib/db/CustomizeLayoutModal.svelte';
 
   const win = getCurrentWindow();
   const webviewWin = getCurrentWebviewWindow();
@@ -651,6 +652,7 @@
 {#if ui.proSheet && ProSheet}<ProSheet />{/if}
 {#if ui.importNotes !== false && ImportNotesSheet}<ImportNotesSheet />{/if}
 {#if ui.newDatabase}<NewDatabaseSheet parentId={ui.newDatabase.parentId} onCreated={ui.newDatabase.onCreated} />{/if}
+{#if ui.customizeLayout}<CustomizeLayoutModal dbId={ui.customizeLayout} onclose={() => (ui.customizeLayout = null)} />{/if}
 {#if ui.formula}
   {@const f = ui.formula}
   {@const fp = databases.prop(f.dbId, f.propId)}
