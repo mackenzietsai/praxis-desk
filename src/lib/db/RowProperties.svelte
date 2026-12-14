@@ -99,7 +99,9 @@
 
   function isEmpty(p: Property): boolean {
     if (!row) return true;
+    if (p.type === 'button') return false;
     const raw = databases.get(row, p);
+    if (p.type === 'checkbox') return raw !== true;
     return raw === null || raw === undefined || raw === '' || (Array.isArray(raw) && raw.length === 0);
   }
 
@@ -124,7 +126,7 @@
   );
 
   function editable(p: Property): boolean {
-    return p.type !== 'formula' && p.type !== 'rollup' && p.type !== 'created' && p.type !== 'edited' && p.type !== 'id';
+    return p.type !== 'formula' && p.type !== 'rollup' && p.type !== 'created' && p.type !== 'edited' && p.type !== 'id' && p.type !== 'button';
   }
 
   function onDropProp(targetId: string) {
@@ -156,7 +158,7 @@
 
   function relationLinkedIds(rp: Property): string[] {
     if (!row) return [];
-    const v = row.cells[rp.id];
+    const v = databases.get(row, rp);
     return Array.isArray(v) ? (v as string[]) : [];
   }
 
@@ -190,13 +192,11 @@
     const pool =
       chosenIds && chosenIds.length
         ? chosenIds.map((id) => tProps.find((p) => p.id === id)).filter((p): p is Property => !!p)
-        : tProps
-            .filter(
-              (p) =>
-                ['phone', 'email', 'select', 'status', 'url'].includes(p.type) ||
-                /\b(phone|phones|email|emails|company|role)\b/i.test(p.name),
-            )
-            .slice(0, 3);
+        : tProps.filter(
+            (p) =>
+              ['phone', 'email', 'select', 'status', 'date', 'url'].includes(p.type) ||
+              /\b(phone|phones|email|emails|company|role)\b/i.test(p.name),
+          );
     const out: { label: string; value: string }[] = [];
     for (const tp of pool) {
       const txt = databases.text(targetRow, tp);
@@ -363,6 +363,7 @@
     {:else if showProps}
       <!-- MAIN PROPERTY GROUP -->
       <section class="props" aria-label="Properties">
+        <div class="sec-micro-head">Properties</div>
         {#each visibleMain as p (p.id)}
           <!-- svelte-ignore a11y_no_static_element_interactions -->
           <div
@@ -428,74 +429,58 @@
         <div class="prop-footer-actions">
           {#if foldedEmptyCount > 0}
             <button type="button" class="foot-btn" onclick={() => (showAll = !showAll)}>
-              <Icon name={showAll ? 'chevron-down' : 'chevron-right'} size={13} />
+              <Icon name={showAll ? 'chevron-up' : 'chevron-down'} size={13} />
               <span>{showAll ? 'Hide empty properties' : `${foldedEmptyCount} more properties`}</span>
             </button>
           {/if}
           {#if alwaysHiddenCount > 0}
-            <button type="button" class="foot-btn" onclick={() => (showHidden = !showHidden)}>
-              <Icon name={showHidden ? 'eye-off' : 'eye'} size={13} />
+            <button type="button" class="foot-btn subtle" onclick={() => (showHidden = !showHidden)}>
+              <Icon name={showHidden ? 'eye-off' : 'eye'} size={12} />
               <span>{showHidden ? 'Hide hidden' : `${alwaysHiddenCount} hidden`}</span>
             </button>
           {/if}
-          <button type="button" class="foot-btn" onclick={addProp}>
-            <Icon name="plus" size={13} />
+          <button type="button" class="foot-btn subtle" onclick={addProp}>
+            <Icon name="plus" size={12} />
             <span>Add a property</span>
-          </button>
-          <button type="button" class="foot-btn" onclick={() => (ui.customizeLayout = dbId)}>
-            <Icon name="sliders" size={13} />
-            <span>Customize layout</span>
           </button>
         </div>
       </section>
 
-      <!-- RELATIONS GROUP (RICH CARDS) -->
+      <!-- RELATIONS GROUP (CLEAN NOTION STACKED ROWS + LINK UNDERNEATH) -->
       {#if relGroupProps.length > 0}
         <section class="rel-group-sec" aria-label="Relations">
           {#each relGroupProps as rp (rp.id)}
             {@const ids = relationLinkedIds(rp)}
             <div class="rel-group-row">
-              <div class="rel-head-row">
-                <button
-                  type="button"
-                  class="rel-sec-label"
-                  onclick={(e) => (menuFor = { prop: rp, el: e.currentTarget as Element })}
-                >
-                  <Icon name="relation" size={13} />
-                  <span>{rp.name}</span>
-                  {#if ids.length > 0}<span class="rel-count">{ids.length}</span>{/if}
-                </button>
-                <div class="rel-head-actions">
-                  <button
-                    type="button"
-                    class="rel-action"
-                    onclick={(e) => (linkingRel = { prop: rp, el: e.currentTarget as Element })}
-                  >
-                    <Icon name="relation" size={12} /> Link existing
-                  </button>
-                  <button type="button" class="rel-action" onclick={() => void addNewRelated(rp)}>
-                    <Icon name="plus" size={12} /> Add new
-                  </button>
-                </div>
-              </div>
+              <button
+                type="button"
+                class="rel-sec-label"
+                onclick={(e) => (menuFor = { prop: rp, el: e.currentTarget as Element })}
+                oncontextmenu={(e) => {
+                  e.preventDefault();
+                  menuFor = { prop: rp, el: e.currentTarget as Element };
+                }}
+              >
+                <Icon name="relation" size={12} />
+                <span>{rp.name}</span>
+                {#if ids.length > 0}<span class="rel-count">{ids.length}</span>{/if}
+              </button>
               {#if ids.length > 0}
-                <div class="rel-cards-grid">
+                <div class="rel-list">
                   {#each ids as tid (tid)}
                     {@const tp = store.byId.get(tid)}
                     {@const tr = databases.rows[tid]}
                     {@const preview = tr ? cardPreviewFields(rp, tr) : []}
-                    <div class="rel-card">
-                      <button type="button" class="rel-card-main" onclick={() => store.open(tid)}>
-                        <span class="rc-top">
-                          <span class="rc-ico">{#if tp?.icon}<PageIcon icon={tp.icon} />{:else}<Icon name="page" size={13} />{/if}</span>
-                          <span class="rc-title">{tp?.title || t('common.untitled')}</span>
-                        </span>
+                    <div class="rel-row-item">
+                      <button type="button" class="rel-row-main" onclick={() => store.open(tid)}>
+                        <span class="rc-ico">{#if tp?.icon}<PageIcon icon={tp.icon} />{:else}<Icon name="page" size={14} />{/if}</span>
+                        <span class="rc-title">{tp?.title || t('common.untitled')}</span>
                         {#if preview.length > 0}
-                          <div class="rc-props">
+                          <span class="rc-inline-props">
                             {#each preview as f (f.label)}
-                              <span class="rc-kv"><span class="rc-k">{f.label}:</span> {f.value}</span>
+                              <span class="rc-inline-v">{f.value}</span>
                             {/each}
-                          </div>
+                          </span>
                         {/if}
                       </button>
                       <button type="button" class="rc-unlink" onclick={() => unlinkRel(rp, tid)} title="Unlink">
@@ -505,6 +490,18 @@
                   {/each}
                 </div>
               {/if}
+              <div class="rel-actions-under">
+                <button
+                  type="button"
+                  class="rel-action"
+                  onclick={(e) => (linkingRel = { prop: rp, el: e.currentTarget as Element })}
+                >
+                  <Icon name="relation" size={12} /> Link existing
+                </button>
+                <button type="button" class="rel-action" onclick={() => void addNewRelated(rp)}>
+                  <Icon name="plus" size={12} /> Add new
+                </button>
+              </div>
             </div>
           {/each}
         </section>
@@ -513,6 +510,7 @@
       <!-- COMPACT RELATIONS -->
       {#if relCompactProps.length > 0}
         <section class="rel-compact-sec">
+          <div class="sec-micro-head">Relations</div>
           {#each relCompactProps as rp (rp.id)}
             {@const ids = relationLinkedIds(rp)}
             <div class="compact-rel-row">
@@ -546,7 +544,7 @@
   <PropertyMenu {dbId} prop={menuFor.prop} anchor={menuFor.el} fresh={menuFor.fresh} onclose={() => (menuFor = null)} />
 {/if}
 {#if linkingRel && row}
-  <Popover anchor={linkingRel.el} width={330} onclose={() => (linkingRel = null)} label={linkingRel.prop.name}>
+  <Popover anchor={linkingRel.el} width={480} onclose={() => (linkingRel = null)} label={linkingRel.prop.name}>
     <RelationPicker
       {row}
       prop={linkingRel.prop}
@@ -558,28 +556,28 @@
 
 <style>
   .row-shell {
-    margin: 4px 0 18px;
-    padding-bottom: 14px;
+    margin: 2px 0 18px;
+    padding-bottom: 12px;
     border-bottom: 0.5px solid var(--hairline);
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
   }
   .pinned-bar {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
+    align-items: flex-start;
+    gap: 10px 28px;
     margin-bottom: 2px;
   }
   .pin-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 3px 9px;
-    border-radius: var(--r-sm);
-    background: var(--fill);
-    font-size: var(--fs-ui);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    min-width: 72px;
+    padding: 2px 4px;
+    border-radius: var(--r-xs);
   }
   .pin-name {
     display: inline-flex;
@@ -587,6 +585,7 @@
     gap: 4px;
     color: var(--text-3);
     font-size: 12px;
+    line-height: 1.3;
   }
   .pin-name:hover {
     color: var(--text);
@@ -594,12 +593,18 @@
   .pin-val {
     display: inline-flex;
     align-items: center;
-    min-height: 22px;
+    min-height: 24px;
+    padding: 1px 3px;
+    margin-left: -3px;
+    border-radius: var(--r-xs);
     font-size: var(--fs-ui);
+  }
+  .pin-val:not(:disabled):hover {
+    background: var(--fill);
   }
   .empty-val {
     color: var(--text-3);
-    font-size: 12px;
+    font-size: 12.5px;
   }
   .notion-tabs-row {
     display: flex;
@@ -607,33 +612,34 @@
     justify-content: space-between;
     gap: 8px;
     border-bottom: 1px solid var(--hairline);
-    padding-bottom: 4px;
+    padding-bottom: 0;
   }
   .tabs-left,
   .tabs-right {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 12px;
     flex-wrap: wrap;
   }
   .n-tab {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    height: 26px;
-    padding: 0 9px;
-    border-radius: var(--r-xs);
-    font-size: 12.5px;
+    height: 30px;
+    padding: 0 2px;
+    font-size: 13px;
     color: var(--text-3);
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
   }
   .n-tab:hover {
-    background: var(--fill);
     color: var(--text);
   }
   .n-tab.active {
-    background: var(--fill);
     color: var(--text);
     font-weight: var(--fw-500);
+    border-bottom-color: var(--text);
   }
   .tab-badge {
     padding: 0 5px;
@@ -647,13 +653,15 @@
     align-items: center;
     gap: 4px;
     height: 24px;
-    padding: 0 7px;
+    padding: 0 6px;
     border-radius: var(--r-xs);
     font-size: 12px;
     color: var(--text-3);
+    opacity: 0.72;
   }
   .tab-tool:hover,
   .tab-tool.active {
+    opacity: 1;
     background: var(--fill);
     color: var(--text);
   }
@@ -743,6 +751,12 @@
     gap: 6px;
     margin-top: 4px;
   }
+  .sec-micro-head {
+    padding: 2px 6px 4px;
+    font-size: 12px;
+    font-weight: var(--fw-500);
+    color: var(--text-3);
+  }
   .foot-btn {
     display: inline-flex;
     align-items: center;
@@ -753,6 +767,13 @@
     font-size: var(--fs-footnote);
     color: var(--text-3);
   }
+  .foot-btn.subtle {
+    opacity: 0.6;
+  }
+  .props:hover .foot-btn.subtle,
+  .foot-btn.subtle:hover {
+    opacity: 1;
+  }
   .foot-btn:hover {
     background: var(--fill);
     color: var(--text);
@@ -760,32 +781,26 @@
   .rel-group-sec {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 14px;
     padding-top: 8px;
-    border-top: 0.5px solid var(--hairline);
   }
   .rel-group-row,
   .rel-tab-view {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-  }
-  .rel-head-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    gap: 4px;
   }
   .rel-sec-label,
   .rel-sec-title {
     display: inline-flex;
     align-items: center;
+    align-self: flex-start;
     gap: 6px;
     padding: 2px 6px;
     border-radius: var(--r-xs);
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: var(--fw-500);
-    color: var(--text-2);
+    color: var(--text-3);
   }
   .rel-sec-label:hover {
     background: var(--fill);
@@ -795,30 +810,81 @@
     font-size: 11px;
     color: var(--text-3);
   }
+  .rel-actions-under {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-left: 2px;
+    margin-top: 2px;
+  }
+  .rel-head-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
   .rel-head-actions {
     display: flex;
     align-items: center;
-    gap: 4px;
-    opacity: 0.75;
-    transition: opacity var(--dur-fast) var(--ease);
-  }
-  .rel-group-row:hover .rel-head-actions,
-  .rel-tab-view .rel-head-actions {
-    opacity: 1;
+    gap: 6px;
   }
   .rel-action {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    height: 22px;
-    padding: 0 7px;
+    gap: 5px;
+    height: 24px;
+    padding: 0 6px;
     border-radius: var(--r-xs);
-    font-size: 11.5px;
+    font-size: 12.5px;
     color: var(--text-3);
   }
   .rel-action:hover {
     background: var(--fill);
     color: var(--text);
+  }
+  .rel-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .rel-row-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+    padding: 2px 28px 2px 6px;
+    border-radius: var(--r-xs);
+    transition: background var(--dur-fast) var(--ease);
+  }
+  .rel-row-item:hover {
+    background: var(--fill);
+  }
+  .rel-row-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+    flex-wrap: wrap;
+  }
+  .rc-inline-props {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    font-size: 12px;
+    color: var(--text-3);
+  }
+  .rc-inline-v {
+    white-space: nowrap;
+  }
+  .rel-row-item:hover .rc-unlink {
+    opacity: 1;
+    top: 50%;
+    transform: translateY(-50%);
+    right: 4px;
   }
   .rel-cards-grid {
     display: flex;

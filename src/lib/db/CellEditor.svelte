@@ -156,7 +156,7 @@
     }
   }
 
-  const width = prop.type === 'date' ? 268 : prop.type === 'relation' ? 300 : 260;
+  const width = prop.type === 'date' ? 268 : prop.type === 'relation' ? 480 : 260;
 </script>
 
 {#if isText}
@@ -185,7 +185,7 @@
   </Popover>
 {:else if prop.type === 'relation'}
   <Popover {anchor} {width} onclose={() => onclose(null)} label={prop.name}>
-    <RelationPicker {row} {prop} query={initial ?? ''} onchange={(ids) => set(ids)} />
+    <RelationPicker {row} {prop} query={initial ?? ''} onchange={(ids) => set(ids)} onclose={() => onclose(null)} />
   </Popover>
 {:else if prop.type === 'course'}
   <Popover {anchor} {width} onclose={() => onclose(null)} label={prop.name}>

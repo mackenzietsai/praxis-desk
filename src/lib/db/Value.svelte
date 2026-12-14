@@ -381,15 +381,13 @@
     align-items: center;
     gap: 5px;
     max-width: 100%;
-    height: 22px;
-    padding: 0 8px;
+    height: 25px;
+    padding: 0 9px;
     border-radius: var(--r-xs);
-    background: var(--bg-elevated);
-    box-shadow:
-      0 0 0 0.5px var(--hairline),
-      var(--shadow-sm);
+    background: var(--bg-2);
+    border: 1px solid var(--hairline);
     font-size: var(--fs-footnote);
-    font-weight: var(--fw-600);
+    font-weight: var(--fw-500);
     color: var(--text);
     white-space: nowrap;
     transition: background-color var(--dur-fast) var(--ease);
@@ -405,6 +403,6 @@
     transform: translateY(0.5px);
   }
   .v-button.empty {
-    color: var(--text-3);
+    color: var(--text-2);
   }
 </style>

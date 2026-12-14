@@ -44,9 +44,10 @@
     searchEl?.focus();
   });
 
-  const selectedIds = $derived(
-    Array.isArray(row.cells[prop.id]) ? (row.cells[prop.id] as string[]) : [],
+  const liveCell = $derived(
+    databases.rows[row.id] ? databases.get(databases.rows[row.id], prop) : row.cells[prop.id],
   );
+  const selectedIds = $derived(Array.isArray(liveCell) ? (liveCell as string[]) : []);
   const selectedSet = $derived(new Set(selectedIds));
 
   // If picking target database (either unconfigured or user clicked "In <DB>")
@@ -193,38 +194,40 @@
     <div class="rel-scroll">
       {#if selectedRows.length > 0}
         <div class="section-lbl">{selectedRows.length} selected</div>
-        {#each selectedRows as item (item.id)}
-          <div class="rel-item selected">
-            <span class="grip-muted"><Icon name="grip" size={12} /></span>
-            <span class="item-ico">
-              {#if item.page?.icon}<PageIcon icon={item.page.icon} />{:else}<Icon name="page" size={14} />{/if}
-            </span>
-            <button
-              type="button"
-              class="item-main-btn"
-              onclick={() => {
-                store.open(item.id);
-                onclose?.();
-              }}
-              title="Open page"
-            >
-              <span class="item-title">{item.page?.title || t('common.untitled')}</span>
-              {#if item.row}
-                {@const sub = rowPreview(item.row)}
-                {#if sub}<span class="item-sub">{sub}</span>{/if}
-              {/if}
-            </button>
-            <button
-              type="button"
-              class="unlink-btn"
-              onclick={() => toggleRow(item.id)}
-              title="Unlink"
-              aria-label="Unlink"
-            >
-              <Icon name="minus" size={11} />
-            </button>
-          </div>
-        {/each}
+        <div class="selected-box">
+          {#each selectedRows as item (item.id)}
+            <div class="rel-item selected">
+              <span class="grip-muted"><Icon name="grip" size={12} /></span>
+              <span class="item-ico">
+                {#if item.page?.icon}<PageIcon icon={item.page.icon} />{:else}<Icon name="page" size={14} />{/if}
+              </span>
+              <button
+                type="button"
+                class="item-main-btn"
+                onclick={() => {
+                  store.open(item.id);
+                  onclose?.();
+                }}
+                title="Open page"
+              >
+                <span class="item-title">{item.page?.title || t('common.untitled')}</span>
+                {#if item.row}
+                  {@const sub = rowPreview(item.row)}
+                  {#if sub}<span class="item-sub">{sub}</span>{/if}
+                {/if}
+              </button>
+              <button
+                type="button"
+                class="unlink-btn"
+                onclick={() => toggleRow(item.id)}
+                title="Unlink"
+                aria-label="Unlink"
+              >
+                <Icon name="minus" size={11} />
+              </button>
+            </div>
+          {/each}
+        </div>
         <div class="rel-sep"></div>
       {/if}
 
@@ -273,8 +276,8 @@
   .rel-picker {
     display: flex;
     flex-direction: column;
-    width: 310px;
-    max-width: 100%;
+    width: 100%;
+    min-width: 300px;
     color: var(--text);
   }
   .rel-head {
@@ -345,6 +348,16 @@
   .loading-tag {
     color: var(--accent);
   }
+  .selected-box {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    margin: 2px 4px 4px;
+    padding: 3px;
+    border-radius: var(--r-md);
+    border: 1px solid var(--hairline);
+    background: var(--bg-2);
+  }
   .rel-sep {
     height: 1px;
     margin: 6px 6px;
@@ -404,7 +417,7 @@
   }
   .item-sub {
     flex: none;
-    max-width: 96px;
+    max-width: 160px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

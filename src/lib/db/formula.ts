@@ -69,6 +69,11 @@ function tokenize(src: string): Token[] {
       i++;
       continue;
     }
+    if (c === '/' && src[i + 1] === '*') {
+      const end = src.indexOf('*/', i + 2);
+      i = end < 0 ? src.length : end + 2;
+      continue;
+    }
     const at = i;
     num.lastIndex = i;
     const n = num.exec(src);
@@ -767,7 +772,7 @@ export const FUNCTIONS: Record<string, FnDef> = Object.fromEntries(
     def('logic', 'and', 'conditions', t('dbAuto.formula.doc.and'), 1, undefined, undefined, (args, s) => args.every((a) => truthy(evaluate(a, s)))),
     def('logic', 'or', 'conditions', t('dbAuto.formula.doc.or'), 1, undefined, undefined, (args, s) => args.some((a) => truthy(evaluate(a, s)))),
     def('logic', 'not', 'condition', t('dbAuto.formula.doc.not'), 1, 1, ([a]) => !truthy(a)),
-    def('logic', 'empty', 'value', t('dbAuto.formula.doc.empty', { example: 'empty({Due})' }), 1, 1, ([a]) => isEmpty(a)),
+    def('logic', 'empty', 'value', t('dbAuto.formula.doc.empty', { example: 'empty({Due})' }), 0, 1, ([a]) => (a === undefined ? null : isEmpty(a))),
     def('logic', 'ifEmpty', 'ifEmpty', t('dbAuto.formula.doc.ifEmpty'), 2, 2, ([a, b]) => (isEmpty(a) ? b : a)),
 
     def('math', 'round', 'round', t('dbAuto.formula.doc.round', { example: 'round(3.14159, 2)', result: '3.14' }), 1, 2, ([a, p]) => {

@@ -478,7 +478,7 @@ class Databases {
   async setCover(pageId: string, cover: string | null) {
     const row = this.rows[pageId];
     if (row) this.rows[pageId] = { ...row, cover };
-    await invoke('set_row_cover', { pageId, cover });
+    await rpc('set_row_cover', { pageId, cover });
   }
 
   #live(id: string): DbRow | undefined {
