@@ -262,8 +262,12 @@ export function matches(row: DbRow, rule: FilterRule, p: Property, ctx: Ctx, wee
     case 'option':
     case 'options':
     case 'list': {
-      const ids = Array.isArray(want) ? (want as string[]) : typeof want === 'string' && want ? [want] : [];
-      if (!ids.length) return true;
+      const rawIds = Array.isArray(want) ? (want as string[]) : typeof want === 'string' && want ? [want] : [];
+      if (!rawIds.length) return true;
+      const opts = (p as { options?: { id: string; name: string }[] }).options;
+      const ids = opts?.length
+        ? rawIds.map((w) => opts.find((o) => o.id === w || o.name === w)?.id ?? w)
+        : rawIds;
       const have = Array.isArray(v) ? v : typeof v === 'string' && v ? [v] : [];
       switch (rule.op) {
         case 'is':

@@ -34,31 +34,69 @@
   type Label = TextKey;
 
   let {
-    id,
+    id: rootDbId,
     embedded = false,
     viewId = null,
+    sources: extraSources = null,
     onview,
+    onsources,
   }: {
     id: string;
     embedded?: boolean;
     /** The view to show (embedded blocks keep their own). */
     viewId?: string | null;
+    /** Multi-source database IDs linked into this single block. */
+    sources?: string[] | null;
     onview?: (viewId: string) => void;
+    onsources?: (sources: string[]) => void;
   } = $props();
 
+  const sourceIds = $derived.by(() => {
+    const out = [rootDbId];
+    for (const s of extraSources ?? []) {
+      if (s && !out.includes(s) && databases.isDatabase(s) && !store.byId.get(s)?.deletedAt) out.push(s);
+    }
+    return out;
+  });
+
+  /** All view tabs across every linked source database in this block. */
+  const allTabs = $derived(
+    sourceIds.flatMap((sdbId) => databases.views(sdbId).map((v) => ({ dbId: sdbId, view: v }))),
+  );
+  const chosenRaw = $derived(embedded ? viewId : prefs.dbViews[rootDbId]);
+  const activeTab = $derived.by(() => {
+    if (chosenRaw) {
+      const byExact = allTabs.find((t) => `${t.dbId}:${t.view.id}` === chosenRaw || t.view.id === chosenRaw);
+      if (byExact) return byExact;
+    }
+    return allTabs[0] ?? null;
+  });
+  const id = $derived(activeTab?.dbId ?? rootDbId);
   const meta = $derived(store.byId.get(id));
   const schema = $derived(databases.schemas[id]);
   const views = $derived(databases.views(id));
-  const chosen = $derived(embedded ? viewId : prefs.dbViews[id]);
-  const view = $derived(views.find((v) => v.id === chosen) ?? views[0]);
+  const view = $derived(activeTab?.view ?? views[0]);
   let search = $state('');
+  let debouncedSearch = $state('');
   let searching = $state(false);
-  const result = $derived(view ? databases.query(id, view, search) : { rows: [], groups: null });
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    const val = search;
+    clearTimeout(searchTimer);
+    if (!val) {
+      debouncedSearch = '';
+    } else {
+      searchTimer = setTimeout(() => (debouncedSearch = val), 100);
+    }
+    return () => clearTimeout(searchTimer);
+  });
+  const result = $derived(view ? databases.query(id, view, debouncedSearch) : { rows: [], groups: null });
   const total = $derived(databases.rowCount(id));
-  // Its rows are read the first time it's shown.
+  // Ensure rows for every linked source database load cleanly.
   const ready = $derived(databases.ready(id));
   $effect(() => {
-    if (!ready) void databases.ensure([id]);
+    const unloaded = sourceIds.filter((s) => !databases.ready(s));
+    if (unloaded.length) void databases.ensure(unloaded);
   });
   $effect(() => databases.showing(id));
   // The last few opened full-size are read in the background next time.
@@ -70,10 +108,29 @@
     });
   });
 
-  function show(v: DbView | string) {
+  function show(v: DbView | string, tabDbId = id) {
     const vid = typeof v === 'string' ? v : v.id;
-    if (embedded) onview?.(vid);
-    else prefs.dbViews[id] = vid;
+    const encoded = sourceIds.length > 1 ? `${tabDbId}:${vid}` : vid;
+    if (embedded) onview?.(encoded);
+    else prefs.dbViews[rootDbId] = encoded;
+  }
+
+  function addSourceDb(newDbId: string) {
+    if (sourceIds.includes(newDbId)) return;
+    const next = [...sourceIds, newDbId];
+    onsources?.(next);
+    const firstView = databases.views(newDbId)[0];
+    if (firstView) show(firstView, newDbId);
+  }
+
+  function removeSourceDb(rmDbId: string) {
+    if (rmDbId === rootDbId || !sourceIds.includes(rmDbId)) return;
+    const next = sourceIds.filter((s) => s !== rmDbId);
+    onsources?.(next);
+    if (id === rmDbId) {
+      const fallback = databases.views(rootDbId)[0];
+      if (fallback) show(fallback, rootDbId);
+    }
   }
 
   // ------------------------------------------------------------- header
@@ -158,6 +215,7 @@
   // ------------------------------------------------------------------ tabs
 
   function addViewMenu(e: MouseEvent) {
+    const anchor = e.currentTarget as Element;
     const types: { type: ViewType; icon: string; hint: Label }[] = [
       { type: 'table', icon: 'table', hint: 'dbTable.layoutHint.table' },
       { type: 'board', icon: 'board', hint: 'dbTable.addViewHint.board' },
@@ -169,7 +227,7 @@
       { type: 'form', icon: 'form', hint: 'dbTable.layoutHint.form' },
     ];
     ui.openMenuAt(
-      e.currentTarget as Element,
+      anchor,
       [
         { header: t('dbTable.addView') },
         ...types.map((layout) => ({
@@ -178,16 +236,29 @@
           hint: t(layout.hint),
           action: async () => {
             const v = await databases.addView(id, layout.type);
-            if (v) show(v);
+            if (v) show(v, id);
           },
         })),
+        ...(embedded && onsources
+          ? [
+              { separator: true as const },
+              {
+                label: 'Link another data source...',
+                icon: 'database',
+                action: () => {
+                  panel = { kind: 'settings', anchor: settingsBtn ?? anchor };
+                },
+              },
+            ]
+          : []),
       ],
     );
   }
 
-  function tabMenu(e: MouseEvent, v: DbView) {
+  function tabMenu(e: MouseEvent, tabDbId: string, v: DbView) {
     e.preventDefault();
-    const i = views.indexOf(v);
+    const tabViews = databases.views(tabDbId);
+    const i = tabViews.indexOf(v);
     ui.openMenu({
       x: e.clientX,
       y: e.clientY,
@@ -196,7 +267,7 @@
           label: t('dbTable.tabMenu.settings'),
           icon: 'sliders',
           action: () => {
-            show(v);
+            show(v, tabDbId);
             void tick().then(openSettings);
           },
         },
@@ -204,14 +275,14 @@
           label: t('common.actions.duplicate'),
           icon: 'copy',
           action: async () => {
-            const copy = await databases.duplicateView(id, v.id);
-            if (copy) show(copy);
+            const copy = await databases.duplicateView(tabDbId, v.id);
+            if (copy) show(copy, tabDbId);
           },
         },
-        { label: t('dbTable.tabMenu.moveLeft'), icon: 'arrow-left', disabled: i === 0, action: () => databases.moveView(id, v.id, i - 1) },
-        { label: t('dbTable.tabMenu.moveRight'), icon: 'arrow-right', disabled: i === views.length - 1, action: () => databases.moveView(id, v.id, i + 1) },
+        { label: t('dbTable.tabMenu.moveLeft'), icon: 'arrow-left', disabled: i === 0, action: () => databases.moveView(tabDbId, v.id, i - 1) },
+        { label: t('dbTable.tabMenu.moveRight'), icon: 'arrow-right', disabled: i === tabViews.length - 1, action: () => databases.moveView(tabDbId, v.id, i + 1) },
         { separator: true },
-        { label: t('dbTable.deleteView'), icon: 'trash', danger: true, disabled: views.length < 2, action: () => void databases.deleteView(id, v.id) },
+        { label: t('dbTable.deleteView'), icon: 'trash', danger: true, disabled: tabViews.length < 2, action: () => void databases.deleteView(tabDbId, v.id) },
       ],
     });
   }
@@ -328,17 +399,43 @@
 
     <div class="bar">
       <div class="tabs" role="tablist" aria-label={t('dbTable.viewTabs')}>
-        {#each views as v (v.id)}
+        {#each allTabs as tab (`${tab.dbId}:${tab.view.id}`)}
+          {@const v = tab.view}
+          {@const sMeta = sourceIds.length > 1 ? store.byId.get(tab.dbId) : null}
+          {@const isSelected = tab.dbId === id && v.id === view.id}
           <button
             class="tab"
-            class:on={v.id === view.id}
+            class:on={isSelected}
             role="tab"
-            aria-selected={v.id === view.id}
-            onclick={() => (v.id === view.id ? openSettings() : show(v))}
-            oncontextmenu={(e) => tabMenu(e, v)}
-            data-tip={v.id === view.id ? t('dbTable.viewSettings') : undefined}
+            aria-selected={isSelected}
+            draggable={!v.config.locked}
+            ondragstart={(e) => {
+              e.dataTransfer?.setData('text/td-view', JSON.stringify({ dbId: tab.dbId, viewId: v.id }));
+            }}
+            ondragover={(e) => {
+              if (e.dataTransfer?.types.includes('text/td-view')) e.preventDefault();
+            }}
+            ondrop={(e) => {
+              const raw = e.dataTransfer?.getData('text/td-view');
+              if (!raw) return;
+              e.preventDefault();
+              try {
+                const dragged = JSON.parse(raw) as { dbId: string; viewId: string };
+                if (dragged.dbId !== tab.dbId || dragged.viewId === v.id) return;
+                const list = databases.views(tab.dbId);
+                const toIdx = list.findIndex((x) => x.id === v.id);
+                if (toIdx >= 0) void databases.moveView(tab.dbId, dragged.viewId, toIdx);
+              } catch {}
+            }}
+            onclick={() => (isSelected ? openSettings() : show(v, tab.dbId))}
+            oncontextmenu={(e) => tabMenu(e, tab.dbId, v)}
+            data-tip={isSelected ? t('dbTable.viewSettings') : (sMeta ? `${sMeta.title} — ${v.name || VIEW_NAMES[v.type]}` : undefined)}
           >
-            <Icon name={ICONS[v.type]} size={14} />
+            {#if sMeta?.icon}
+              <span class="tab-src-ico"><PageIcon icon={sMeta.icon} /></span>
+            {:else}
+              <Icon name={ICONS[v.type]} size={14} />
+            {/if}
             <span>{v.name || VIEW_NAMES[v.type]}</span>
           </button>
         {/each}
@@ -443,9 +540,9 @@
         {:else if view.type === 'board'}
           <BoardView dbId={id} {view} groups={result.groups} onsettings={openSettings} />
         {:else if view.type === 'gallery'}
-          <GalleryView dbId={id} {view} rows={result.rows} />
+          <GalleryView dbId={id} {view} rows={result.rows} {embedded} />
         {:else if view.type === 'list'}
-          <ListView dbId={id} {view} rows={result.rows} groups={result.groups} />
+          <ListView dbId={id} {view} rows={result.rows} groups={result.groups} {embedded} />
         {:else if view.type === 'calendar'}
           <CalendarView dbId={id} {view} rows={result.rows} onsettings={openSettings} />
         {:else if view.type === 'chart'}
@@ -479,7 +576,15 @@
       {:else if panel.kind === 'sort'}
         <SortPanel dbId={id} {view} />
       {:else}
-        <ViewSettings dbId={id} {view} onclose={() => (panel = null)} onswitch={(v) => show(v)} />
+        <ViewSettings
+          dbId={id}
+          {view}
+          sources={sourceIds}
+          onaddsource={embedded && onsources ? addSourceDb : undefined}
+          onremovesource={embedded && onsources ? removeSourceDb : undefined}
+          onclose={() => (panel = null)}
+          onswitch={(v) => show(v, id)}
+        />
       {/if}
     </Popover>
   {/if}
@@ -503,6 +608,10 @@
   .dbv {
     position: relative;
     min-width: 0;
+    max-width: 100%;
+  }
+  .dbv.embedded {
+    contain: layout style;
   }
   .dbv:not(.embedded) {
     padding: 0 0 72px;
@@ -597,6 +706,8 @@
   }
   .embedded .bar {
     padding: 2px 0 6px;
+    flex-wrap: wrap;
+    row-gap: 4px;
   }
   .tabs {
     flex: 1;
@@ -606,6 +717,8 @@
     gap: 4px;
     overflow-x: auto;
     scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent 100%);
   }
   .tab {
     position: relative;
@@ -646,11 +759,13 @@
     gap: 2px;
     transition: opacity 160ms var(--ease);
   }
-  .dbv.embedded .tools {
-    opacity: 0.28;
+  /* Dim only secondary toolbar icons in embedded DBs; '+ New' stays opaque blue like Notion. */
+  .dbv.embedded .tools .icon-btn {
+    opacity: 0.32;
+    transition: opacity 160ms var(--ease);
   }
-  .dbv.embedded:hover .tools,
-  .dbv.embedded .tools:focus-within {
+  .dbv.embedded:hover .tools .icon-btn,
+  .dbv.embedded .tools:focus-within .icon-btn {
     opacity: 1;
   }
   .tools .icon-btn.active {

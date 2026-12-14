@@ -16,6 +16,8 @@ export type MenuItem =
       /** A coloured dot instead of an icon (CSS colour). */
       dot?: string;
       action: () => void;
+      /** Nested submenu items rendered in a flyout to the side on hover / ArrowRight. */
+      children?: MenuItem[];
     }
   | { separator: true }
   | { header: string };
@@ -27,6 +29,8 @@ export interface MenuState {
   /** Align the menu's right edge to x instead of its left edge. */
   alignRight?: boolean;
   onClose?: () => void;
+  /** Internal: rendered as a nested flyout owned by a parent Menu. */
+  isSubmenu?: boolean;
 }
 
 export interface IconPickerState {
@@ -136,6 +140,8 @@ class UI {
   newDatabase = $state<{ parentId: string | null; onCreated?: (id: string) => void } | null>(null);
   /** Database id whose Customize Layout builder is open. */
   customizeLayout = $state<string | null>(null);
+  /** Centered peek dialog page id. */
+  centerPeek = $state<string | null>(null);
   toasts = $state<Toast[]>([]);
   /** Page whose title should take focus once shown (new page, "Rename"). */
   focusTitle = $state<string | null>(null);
@@ -157,6 +163,7 @@ class UI {
       this.formula !== null ||
       this.newDatabase !== null ||
       this.customizeLayout !== null ||
+      this.centerPeek !== null ||
       this.liveSheet !== null ||
       this.inviteSheet !== null ||
       this.shareWebSheet !== null ||

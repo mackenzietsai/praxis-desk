@@ -3,17 +3,21 @@
 import type { Editor } from '@tiptap/core';
 import { comboLabel } from '../shortcuts.svelte';
 import { TextSelection } from '@tiptap/pm/state';
-import type { MenuItem } from '../ui.svelte';
+import { ui, type MenuItem } from '../ui.svelte';
+import { store, pageShareUrl } from '../store.svelte';
+import { CALLOUT_COLORS } from './callout';
 import type { BlockTarget } from './block-handle';
 import { t } from '../i18n';
 
-export type BlockKind = 'paragraph' | 'h1' | 'h2' | 'h3' | 'bulletList' | 'orderedList' | 'taskList' | 'blockquote' | 'codeBlock' | 'callout';
+export type BlockKind = 'paragraph' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'bulletList' | 'orderedList' | 'taskList' | 'blockquote' | 'codeBlock' | 'callout';
 
 export const KINDS: { kind: BlockKind; label: string; icon: string }[] = [
   { kind: 'paragraph', label: t('editor.blockType.paragraph'), icon: 'text' },
   { kind: 'h1', label: t('editor.blockType.h1'), icon: 'h1' },
   { kind: 'h2', label: t('editor.blockType.h2'), icon: 'h2' },
   { kind: 'h3', label: t('editor.blockType.h3'), icon: 'h3' },
+  { kind: 'h4', label: 'Heading 4', icon: 'h3' },
+  { kind: 'h5', label: 'Heading 5', icon: 'h3' },
   { kind: 'bulletList', label: t('editor.blockType.bulletList'), icon: 'list' },
   { kind: 'orderedList', label: t('editor.blockType.orderedList'), icon: 'list-ordered' },
   { kind: 'taskList', label: t('editor.blockType.taskList'), icon: 'todo' },
@@ -29,6 +33,8 @@ export function currentKind(editor: Editor): BlockKind {
   if (editor.isActive('heading', { level: 1 })) return 'h1';
   if (editor.isActive('heading', { level: 2 })) return 'h2';
   if (editor.isActive('heading', { level: 3 })) return 'h3';
+  if (editor.isActive('heading', { level: 4 })) return 'h4';
+  if (editor.isActive('heading', { level: 5 })) return 'h5';
   if (editor.isActive('codeBlock')) return 'codeBlock';
   if (editor.isActive('taskList')) return 'taskList';
   if (editor.isActive('orderedList')) return 'orderedList';
@@ -42,7 +48,7 @@ export function currentKind(editor: Editor): BlockKind {
 export function turnInto(editor: Editor, kind: BlockKind) {
   const chain = editor.chain().focus();
   const inList = LISTS.find((l) => editor.isActive(l));
-  const needsPlainBlock = ['paragraph', 'h1', 'h2', 'h3', 'codeBlock'].includes(kind);
+  const needsPlainBlock = ['paragraph', 'h1', 'h2', 'h3', 'h4', 'h5', 'codeBlock'].includes(kind);
 
   // Leave the current list first when converting to a non-list block.
   if (inList && needsPlainBlock) {
@@ -57,7 +63,9 @@ export function turnInto(editor: Editor, kind: BlockKind) {
     case 'h1':
     case 'h2':
     case 'h3':
-      chain.setHeading({ level: Number(kind[1]) as 1 | 2 | 3 });
+    case 'h4':
+    case 'h5':
+      chain.setHeading({ level: Number(kind[1]) as 1 | 2 | 3 | 4 | 5 });
       break;
     case 'bulletList':
       if (inList !== 'bulletList') chain.setParagraph().toggleBulletList();
@@ -138,7 +146,33 @@ export function blockMenuItems(editor: Editor, target: BlockTarget): MenuItem[] 
     });
   }
 
+  if (node.type.name === 'callout') {
+    const cur = (node.attrs.color as string) || 'default';
+    items.push({ header: 'Background color' });
+    for (const c of CALLOUT_COLORS) {
+      items.push({
+        label: c.label,
+        checked: cur === c.id,
+        action: () => {
+          const { tr } = editor.state;
+          editor.view.dispatch(tr.setNodeMarkup(pos, undefined, { ...node.attrs, color: c.id }));
+        },
+      });
+    }
+    items.push({ separator: true });
+  }
+
   items.push(
+    {
+      label: 'Copy link to block',
+      icon: 'link',
+      action: () => {
+        const pid = store.currentId;
+        if (!pid) return;
+        const url = `${pageShareUrl(pid)}#block-${pos}`;
+        void navigator.clipboard?.writeText(url).then(() => ui.toast('Block link copied')).catch(() => {});
+      },
+    },
     {
       label: t('common.actions.duplicate'),
       icon: 'copy',

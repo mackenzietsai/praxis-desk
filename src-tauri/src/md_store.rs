@@ -123,11 +123,28 @@ pub fn split_frontmatter(raw: &str) -> Option<(HashMap<String, String>, &str)> {
     let rest_start = end + if trimmed[end..].starts_with("\r\n") { 7 } else { 5 };
     let body = &trimmed[rest_start..];
     let mut map = HashMap::new();
-    for line in fm_block.lines() {
+    let mut lines = fm_block.lines().peekable();
+    while let Some(line) = lines.next() {
         if let Some((k, v)) = line.split_once(':') {
             let key = k.trim().to_string();
-            let val = v.trim().trim_matches('"').trim_matches('\'').to_string();
-            map.insert(key, val);
+            let raw_v = v.trim();
+            if raw_v.starts_with('"') && !(raw_v.len() >= 2 && raw_v.ends_with('"') && !raw_v.ends_with("\\\"")) {
+                let mut buf = raw_v[1..].to_string();
+                for cont in lines.by_ref() {
+                    let ct = cont.trim_end();
+                    if ct.ends_with('"') && !ct.ends_with("\\\"") {
+                        buf.push('\n');
+                        buf.push_str(&ct[..ct.len() - 1]);
+                        break;
+                    }
+                    buf.push('\n');
+                    buf.push_str(ct);
+                }
+                map.insert(key, buf.replace("\\\"", "\"").replace("\\\\", "\\"));
+            } else {
+                let val = raw_v.trim_matches('"').trim_matches('\'').to_string();
+                map.insert(key, val);
+            }
         }
     }
     Some((map, body))
@@ -337,11 +354,17 @@ fn nodes_to_md(nodes: &[Value], title_lookup: &HashMap<String, String>) -> Strin
                 parts.push(format!("```{}\n{}\n```", lang, code));
             }
             "horizontalRule" => parts.push("---".to_string()),
-            "callout" => {
-                let icon = n.get("attrs").and_then(|a| a.get("icon")).and_then(|v| v.as_str()).unwrap_or("💡");
-                let inner = nodes_to_md(children, title_lookup);
-                parts.push(format!(":::callout{{icon=\"{}\"}}\n{}\n:::", icon, inner));
-            }
+      "callout" => {
+        let attrs = n.get("attrs");
+        let icon = attrs.and_then(|a| a.get("icon")).and_then(|v| v.as_str()).unwrap_or("💡");
+        let color = attrs.and_then(|a| a.get("color")).and_then(|v| v.as_str()).filter(|c| !c.is_empty() && *c != "default");
+        let inner = nodes_to_md(children, title_lookup);
+        if let Some(c) = color {
+          parts.push(format!(":::callout{{icon=\"{}\" color=\"{}\"}}\n{}\n:::", icon, c, inner));
+        } else {
+          parts.push(format!(":::callout{{icon=\"{}\"}}\n{}\n:::", icon, inner));
+        }
+      }
             "details" => {
                 let heading_level = n.get("attrs").and_then(|a| a.get("headingLevel")).and_then(|v| v.as_u64());
                 let mut summary = String::from("Toggle");
@@ -380,12 +403,26 @@ fn nodes_to_md(nodes: &[Value], title_lookup: &HashMap<String, String>) -> Strin
             "databaseBlock" => {
                 let db_id = n.get("attrs").and_then(|a| a.get("id")).and_then(|v| v.as_str()).unwrap_or("");
                 let view = n.get("attrs").and_then(|a| a.get("view")).and_then(|v| v.as_str()).unwrap_or("");
+                let sources = n
+                    .get("attrs")
+                    .and_then(|a| a.get("sources"))
+                    .and_then(|v| v.as_array())
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(|x| x.as_str())
+                            .collect::<Vec<_>>()
+                            .join(",")
+                    })
+                    .unwrap_or_default();
                 if !db_id.is_empty() {
-                    if view.is_empty() {
-                        parts.push(format!(":::database{{id=\"{}\"}}", db_id));
-                    } else {
-                        parts.push(format!(":::database{{id=\"{}\" view=\"{}\"}}", db_id, view));
+                    let mut attrs_s = format!("id=\"{}\"", db_id);
+                    if !view.is_empty() {
+                        attrs_s.push_str(&format!(" view=\"{}\"", view));
                     }
+                    if !sources.is_empty() {
+                        attrs_s.push_str(&format!(" sources=\"{}\"", sources));
+                    }
+                    parts.push(format!(":::database{{{}}}", attrs_s));
                 }
             }
             "pageLink" => {
@@ -445,14 +482,208 @@ fn nodes_to_md(nodes: &[Value], title_lookup: &HashMap<String, String>) -> Strin
     parts.join("\n\n")
 }
 
-fn parse_inline_md(line: &str) -> Vec<Value> {
+fn push_text_node(out: &mut Vec<Value>, text: &str, marks: &[&str], link_href: Option<&str>) {
+    if text.is_empty() {
+        return;
+    }
+    let mut node = serde_json::Map::new();
+    node.insert("type".to_string(), json!("text"));
+    node.insert("text".to_string(), json!(text));
+    let mut m_arr: Vec<Value> = marks.iter().map(|m| json!({ "type": m })).collect();
+    if let Some(href) = link_href {
+        m_arr.push(json!({ "type": "link", "attrs": { "href": href } }));
+    }
+    if !m_arr.is_empty() {
+        node.insert("marks".to_string(), Value::Array(m_arr));
+    }
+    out.push(Value::Object(node));
+}
+
+fn parse_inline_md(line: &str, title_to_id: Option<&HashMap<String, String>>) -> Vec<Value> {
     if line.is_empty() {
         return vec![];
     }
-    vec![json!({ "type": "text", "text": line })]
+    let mut out: Vec<Value> = Vec::new();
+    let mut rest = line;
+    let mut plain = String::new();
+
+    let flush_plain = |out: &mut Vec<Value>, plain: &mut String| {
+        if !plain.is_empty() {
+            push_text_node(out, plain, &[], None);
+            plain.clear();
+        }
+    };
+
+    while !rest.is_empty() {
+        if let Some(after) = rest.strip_prefix('`') {
+            if let Some(end) = after.find('`') {
+                flush_plain(&mut out, &mut plain);
+                push_text_node(&mut out, &after[..end], &["code"], None);
+                rest = &after[end + 1..];
+                continue;
+            }
+        }
+        if let Some(after) = rest.strip_prefix("[[") {
+            if let Some(end) = after.find("]]") {
+                let title = &after[..end];
+                if !title.is_empty() && !title.contains('\n') {
+                    if let Some(pid) = title_to_id.and_then(|m| m.get(title).or_else(|| m.get(&title.to_lowercase()))) {
+                        flush_plain(&mut out, &mut plain);
+                        out.push(json!({ "type": "mention", "attrs": { "id": pid } }));
+                        rest = &after[end + 2..];
+                        continue;
+                    }
+                }
+            }
+        }
+        if let Some(after) = rest.strip_prefix("**") {
+            if let Some(end) = after.find("**") {
+                if end > 0 {
+                    flush_plain(&mut out, &mut plain);
+                    push_text_node(&mut out, &after[..end], &["bold"], None);
+                    rest = &after[end + 2..];
+                    continue;
+                }
+            }
+        }
+        if let Some(after) = rest.strip_prefix('*') {
+            if !after.starts_with('*') {
+                if let Some(end) = after.find('*') {
+                    if end > 0 {
+                        flush_plain(&mut out, &mut plain);
+                        push_text_node(&mut out, &after[..end], &["italic"], None);
+                        rest = &after[end + 1..];
+                        continue;
+                    }
+                }
+            }
+        }
+        if let Some(after) = rest.strip_prefix("~~") {
+            if let Some(end) = after.find("~~") {
+                if end > 0 {
+                    flush_plain(&mut out, &mut plain);
+                    push_text_node(&mut out, &after[..end], &["strike"], None);
+                    rest = &after[end + 2..];
+                    continue;
+                }
+            }
+        }
+        if let Some(after) = rest.strip_prefix("==") {
+            if let Some(end) = after.find("==") {
+                if end > 0 {
+                    flush_plain(&mut out, &mut plain);
+                    push_text_node(&mut out, &after[..end], &["highlight"], None);
+                    rest = &after[end + 2..];
+                    continue;
+                }
+            }
+        }
+        if let Some(after) = rest.strip_prefix('[') {
+            if !after.starts_with('[') {
+                if let Some(mid) = after.find("](") {
+                    let label = &after[..mid];
+                    let after_mid = &after[mid + 2..];
+                    if let Some(close) = after_mid.find(')') {
+                        let href = &after_mid[..close];
+                        if !href.is_empty() && !label.contains('\n') {
+                            flush_plain(&mut out, &mut plain);
+                            push_text_node(&mut out, label, &[], Some(href));
+                            rest = &after_mid[close + 1..];
+                            continue;
+                        }
+                    }
+                }
+            }
+        }
+        let ch = rest.chars().next().unwrap();
+        plain.push(ch);
+        rest = &rest[ch.len_utf8()..];
+    }
+    flush_plain(&mut out, &mut plain);
+    out
+}
+
+fn is_table_separator(line: &str) -> bool {
+    let t = line.trim();
+    if !t.contains('|') && !t.contains('-') {
+        return false;
+    }
+    let inner = t.trim_matches('|').trim();
+    if inner.is_empty() {
+        return false;
+    }
+    inner.split('|').all(|cell| {
+        let c = cell.trim();
+        !c.is_empty()
+            && c.contains('-')
+            && c.chars().all(|ch| matches!(ch, '-' | ':' | ' '))
+    })
+}
+
+fn split_table_cells(line: &str) -> Vec<String> {
+    let mut t = line.trim();
+    if let Some(s) = t.strip_prefix('|') {
+        t = s;
+    }
+    if let Some(s) = t.strip_suffix('|') {
+        t = s;
+    }
+    t.split('|').map(|c| c.trim().to_string()).collect()
+}
+
+fn parse_img_only(line: &str) -> Option<(String, String)> {
+    let t = line.trim();
+    let after = t.strip_prefix("![")?;
+    let mid = after.find("](")?;
+    let alt = after[..mid].to_string();
+    let rest = &after[mid + 2..];
+    if !rest.ends_with(')') {
+        return None;
+    }
+    let src = rest[..rest.len() - 1].trim().to_string();
+    if src.is_empty() {
+        None
+    } else {
+        Some((src, alt))
+    }
+}
+
+fn parse_ordered_item(line: &str) -> Option<&str> {
+    let t = line.trim();
+    let dot = t.find(". ")?;
+    if dot == 0 || dot > 4 {
+        return None;
+    }
+    if t[..dot].chars().all(|c| c.is_ascii_digit()) {
+        Some(&t[dot + 2..])
+    } else {
+        None
+    }
+}
+
+fn parse_sub_blocks(md: &str, plain_lines: &mut Vec<String>, title_to_id: Option<&HashMap<String, String>>) -> Vec<Value> {
+    let (sub_str, sub_plain) = markdown_to_tiptap_json_with_links(md, title_to_id);
+    if !sub_plain.is_empty() {
+        plain_lines.push(sub_plain);
+    }
+    serde_json::from_str::<Value>(&sub_str)
+        .ok()
+        .and_then(|v| v.get("content").and_then(|c| c.as_array()).cloned())
+        .filter(|a| !a.is_empty())
+        .unwrap_or_else(|| vec![json!({ "type": "paragraph", "content": [] })])
+}
+
+fn is_emoji_lead(s: &str) -> bool {
+    let mut chars = s.chars();
+    let Some(first) = chars.next() else { return false };
+    first as u32 >= 0x2000 && s.chars().count() <= 3
 }
 
 pub fn markdown_to_tiptap_json(md_body: &str) -> (String, String) {
+    markdown_to_tiptap_json_with_links(md_body, None)
+}
+
+pub fn markdown_to_tiptap_json_with_links(md_body: &str, title_to_id: Option<&HashMap<String, String>>) -> (String, String) {
     let mut nodes: Vec<Value> = Vec::new();
     let mut plain_lines: Vec<String> = Vec::new();
     let lines: Vec<&str> = md_body.lines().collect();
@@ -500,12 +731,29 @@ pub fn markdown_to_tiptap_json(md_body: &str) -> (String, String) {
                 .split("view=\"")
                 .nth(1)
                 .and_then(|s| s.split('"').next());
+            let sources: Vec<String> = trimmed
+                .split("sources=\"")
+                .nth(1)
+                .and_then(|s| s.split('"').next())
+                .map(|s| {
+                    s.split(',')
+                        .map(|x| x.trim().to_string())
+                        .filter(|x| !x.is_empty())
+                        .collect()
+                })
+                .unwrap_or_default();
             if !id.is_empty() {
-                let attrs = match view {
-                    Some(v) if !v.is_empty() => json!({ "id": id, "view": v }),
-                    _ => json!({ "id": id }),
-                };
-                nodes.push(json!({ "type": "databaseBlock", "attrs": attrs }));
+                let mut obj = serde_json::Map::new();
+                obj.insert("id".to_string(), json!(id));
+                if let Some(v) = view {
+                    if !v.is_empty() {
+                        obj.insert("view".to_string(), json!(v));
+                    }
+                }
+                if !sources.is_empty() {
+                    obj.insert("sources".to_string(), json!(sources));
+                }
+                nodes.push(json!({ "type": "databaseBlock", "attrs": Value::Object(obj) }));
             }
             i += 1;
             continue;
@@ -581,7 +829,7 @@ pub fn markdown_to_tiptap_json(md_body: &str) -> (String, String) {
                 if nested_fence == 0 && t.starts_with(":::column") {
                     if in_col {
                         let col_md = cur_lines.join("\n");
-                        let (col_doc_str, col_plain) = markdown_to_tiptap_json(&col_md);
+                        let (col_doc_str, col_plain) = markdown_to_tiptap_json_with_links(&col_md, title_to_id);
                         if !col_plain.is_empty() {
                             plain_lines.push(col_plain);
                         }
@@ -614,7 +862,7 @@ pub fn markdown_to_tiptap_json(md_body: &str) -> (String, String) {
             }
             if in_col {
                 let col_md = cur_lines.join("\n");
-                let (col_doc_str, col_plain) = markdown_to_tiptap_json(&col_md);
+                let (col_doc_str, col_plain) = markdown_to_tiptap_json_with_links(&col_md, title_to_id);
                 if !col_plain.is_empty() {
                     plain_lines.push(col_plain);
                 }
@@ -643,6 +891,11 @@ pub fn markdown_to_tiptap_json(md_body: &str) -> (String, String) {
                 .nth(1)
                 .and_then(|s| s.split('"').next())
                 .unwrap_or("💡");
+            let color = trimmed
+                .split("color=\"")
+                .nth(1)
+                .and_then(|s| s.split('"').next())
+                .unwrap_or("default");
             i += 1;
             let mut inner_lines = Vec::new();
             while i < lines.len() && lines[i].trim() != ":::" {
@@ -652,13 +905,170 @@ pub fn markdown_to_tiptap_json(md_body: &str) -> (String, String) {
             if i < lines.len() {
                 i += 1;
             }
-            let inner_text = inner_lines.join("\n").trim().to_string();
-            plain_lines.push(inner_text.clone());
+            let inner_md = inner_lines.join("\n");
+            let inner_blocks = parse_sub_blocks(&inner_md, &mut plain_lines, title_to_id);
+            let mut attrs = json!({ "icon": icon });
+            if !color.is_empty() && color != "default" {
+                attrs["color"] = json!(color);
+            }
+            nodes.push(json!({
+                "type": "callout",
+                "attrs": attrs,
+                "content": inner_blocks
+            }));
+            continue;
+        }
+
+        // Notion-export callout block <aside>...</aside>
+        if trimmed.starts_with("<aside") {
+            i += 1;
+            let mut inner_lines = Vec::new();
+            while i < lines.len() && !lines[i].trim().starts_with("</aside>") {
+                inner_lines.push(lines[i]);
+                i += 1;
+            }
+            if i < lines.len() {
+                i += 1;
+            }
+            let mut icon = String::from("💡");
+            let mut body_lines: Vec<&str> = Vec::new();
+            let mut checked_icon = false;
+            for l in &inner_lines {
+                let s = l.trim();
+                if s.is_empty() {
+                    if checked_icon {
+                        body_lines.push(*l);
+                    }
+                    continue;
+                }
+                if !checked_icon {
+                    checked_icon = true;
+                    if s.starts_with("<img") {
+                        continue;
+                    }
+                    if is_emoji_lead(s) {
+                        icon = s.to_string();
+                        continue;
+                    }
+                }
+                body_lines.push(*l);
+            }
+            let inner_md = body_lines.join("\n");
+            let inner_blocks = parse_sub_blocks(&inner_md, &mut plain_lines, title_to_id);
             nodes.push(json!({
                 "type": "callout",
                 "attrs": { "icon": icon },
-                "content": [{ "type": "paragraph", "content": parse_inline_md(&inner_text) }]
+                "content": inner_blocks
             }));
+            continue;
+        }
+
+        // Collapsible details / toggle <details ...><summary>...</summary>...</details>
+        if trimmed.starts_with("<details") {
+            let heading_level: Option<u64> = trimmed
+                .split("data-heading=\"")
+                .nth(1)
+                .and_then(|s| s.split('"').next())
+                .and_then(|s| s.parse::<u64>().ok())
+                .filter(|h| (1..=3).contains(h));
+            let is_open = trimmed.contains(" open");
+            let mut inner_buf = Vec::new();
+            let mut depth = 0usize;
+            while i < lines.len() {
+                let l = lines[i];
+                let low = l.to_lowercase();
+                depth += low.matches("<details").count();
+                let closes = low.matches("</details").count();
+                inner_buf.push(l);
+                i += 1;
+                if closes >= depth {
+                    break;
+                }
+                depth -= closes;
+            }
+            let joined = inner_buf.join("\n");
+            let after_open = joined
+                .find('>')
+                .map(|p| &joined[p + 1..])
+                .unwrap_or(&joined);
+            let inner_body = if let Some(cpos) = after_open.to_lowercase().rfind("</details>") {
+                &after_open[..cpos]
+            } else {
+                after_open
+            };
+            let mut summary_txt = String::from("Toggle");
+            let rest_after_sum = if let (Some(sa), Some(sb)) = (
+                inner_body.to_lowercase().find("<summary>"),
+                inner_body.to_lowercase().find("</summary>"),
+            ) {
+                if sb > sa + 9 {
+                    summary_txt = inner_body[sa + 9..sb].trim().to_string();
+                }
+                plain_lines.push(summary_txt.clone());
+                let tail_start = sb + 10;
+                let mut combined = inner_body[..sa].to_string();
+                combined.push('\n');
+                combined.push_str(inner_body.get(tail_start..).unwrap_or(""));
+                combined
+            } else {
+                inner_body.to_string()
+            };
+            let body_blocks = parse_sub_blocks(&rest_after_sum, &mut plain_lines, title_to_id);
+            let mut attrs = json!({ "open": is_open });
+            if let Some(hl) = heading_level {
+                attrs["headingLevel"] = json!(hl);
+            }
+            nodes.push(json!({
+                "type": "details",
+                "attrs": attrs,
+                "content": [
+                    { "type": "detailsSummary", "content": parse_inline_md(&summary_txt, title_to_id) },
+                    { "type": "detailsContent", "content": body_blocks }
+                ]
+            }));
+            continue;
+        }
+
+        // Markdown Table | h1 | h2 | followed by | --- | --- |
+        if trimmed.starts_with('|') && i + 1 < lines.len() && is_table_separator(lines[i + 1]) {
+            let mut raw_rows: Vec<&str> = Vec::new();
+            raw_rows.push(lines[i]);
+            i += 2; // skip header & separator
+            while i < lines.len() && lines[i].trim().starts_with('|') {
+                raw_rows.push(lines[i]);
+                i += 1;
+            }
+            let mut t_rows: Vec<Value> = Vec::new();
+            for (r_idx, r_line) in raw_rows.into_iter().enumerate() {
+                let c_type = if r_idx == 0 { "tableHeader" } else { "tableCell" };
+                let cells = split_table_cells(r_line);
+                let cell_nodes: Vec<Value> = cells
+                    .into_iter()
+                    .map(|c_txt| {
+                        plain_lines.push(c_txt.clone());
+                        json!({
+                            "type": c_type,
+                            "attrs": { "colspan": 1, "rowspan": 1, "colwidth": Value::Null },
+                            "content": [{ "type": "paragraph", "content": parse_inline_md(&c_txt, title_to_id) }]
+                        })
+                    })
+                    .collect();
+                t_rows.push(json!({ "type": "tableRow", "content": cell_nodes }));
+            }
+            nodes.push(json!({ "type": "table", "content": t_rows }));
+            continue;
+        }
+
+        // Standalone image ![alt](src)
+        if let Some((src, alt)) = parse_img_only(trimmed) {
+            if !alt.is_empty() {
+                plain_lines.push(alt.clone());
+            }
+            nodes.push(json!({
+                "type": "image",
+                "attrs": { "src": src, "alt": alt }
+            }));
+            i += 1;
             continue;
         }
 
@@ -697,7 +1107,7 @@ pub fn markdown_to_tiptap_json(md_body: &str) -> (String, String) {
             nodes.push(json!({
                 "type": "heading",
                 "attrs": { "level": hashes },
-                "content": parse_inline_md(text)
+                "content": parse_inline_md(text, title_to_id)
             }));
             i += 1;
             continue;
@@ -715,7 +1125,7 @@ pub fn markdown_to_tiptap_json(md_body: &str) -> (String, String) {
                     items.push(json!({
                         "type": "taskItem",
                         "attrs": { "checked": checked },
-                        "content": [{ "type": "paragraph", "content": parse_inline_md(txt) }]
+                        "content": [{ "type": "paragraph", "content": parse_inline_md(txt, title_to_id) }]
                     }));
                     i += 1;
                 } else {
@@ -737,7 +1147,7 @@ pub fn markdown_to_tiptap_json(md_body: &str) -> (String, String) {
                     plain_lines.push(txt.to_string());
                     items.push(json!({
                         "type": "listItem",
-                        "content": [{ "type": "paragraph", "content": parse_inline_md(txt) }]
+                        "content": [{ "type": "paragraph", "content": parse_inline_md(txt, title_to_id) }]
                     }));
                     i += 1;
                 } else {
@@ -754,10 +1164,29 @@ pub fn markdown_to_tiptap_json(md_body: &str) -> (String, String) {
             while i < lines.len() && lines[i].trim().starts_with("> ") {
                 let txt = lines[i].trim().trim_start_matches("> ");
                 plain_lines.push(txt.to_string());
-                q_lines.push(json!({ "type": "paragraph", "content": parse_inline_md(txt) }));
+                q_lines.push(json!({ "type": "paragraph", "content": parse_inline_md(txt, title_to_id) }));
                 i += 1;
             }
             nodes.push(json!({ "type": "blockquote", "content": q_lines }));
+            continue;
+        }
+
+        // Ordered list
+        if parse_ordered_item(trimmed).is_some() {
+            let mut items = Vec::new();
+            while i < lines.len() {
+                if let Some(txt) = parse_ordered_item(lines[i].trim()) {
+                    plain_lines.push(txt.to_string());
+                    items.push(json!({
+                        "type": "listItem",
+                        "content": [{ "type": "paragraph", "content": parse_inline_md(txt, title_to_id) }]
+                    }));
+                    i += 1;
+                } else {
+                    break;
+                }
+            }
+            nodes.push(json!({ "type": "orderedList", "content": items }));
             continue;
         }
 
@@ -765,7 +1194,7 @@ pub fn markdown_to_tiptap_json(md_body: &str) -> (String, String) {
         plain_lines.push(trimmed.to_string());
         nodes.push(json!({
             "type": "paragraph",
-            "content": parse_inline_md(trimmed)
+            "content": parse_inline_md(trimmed, title_to_id)
         }));
         i += 1;
     }
@@ -1003,7 +1432,20 @@ fn sync_md_file_inner(
         }
     }
 
-    let (tiptap_json, plain_text) = markdown_to_tiptap_json(body);
+    let (tiptap_json, plain_text) = if body.contains("[[") {
+        let mut title_map: HashMap<String, String> = HashMap::new();
+        if let Ok(pages) = db.list_pages() {
+            for p in pages {
+                if p.deleted_at.is_none() && !p.title.is_empty() {
+                    title_map.entry(p.title.clone()).or_insert_with(|| p.id.clone());
+                    title_map.entry(p.title.to_lowercase()).or_insert(p.id);
+                }
+            }
+        }
+        markdown_to_tiptap_json_with_links(body, Some(&title_map))
+    } else {
+        markdown_to_tiptap_json(body)
+    };
 
     if let Err(e) = db.upsert_md_page(
         &id,
@@ -1342,4 +1784,30 @@ pub fn spawn_md_watcher(
     })?;
     watcher.watch(&watch_dir, RecursiveMode::Recursive)?;
     Ok(watcher)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roundtrip_details_aside_table_image_and_frontmatter() {
+        let raw = "---\nid: abc-123\ntitle: \"Line one\nLine two: subtitle\"\nupdated_at: 123456\n---\n\n<details data-heading=\"2\">\n<summary>Quick Access</summary>\n\n<aside>\n💡\nInner note\n</aside>\n\n</details>\n\n| Name | Value |\n| --- | --- |\n| **Alpha** | `42` |\n\n![pic](/api/files/a.png)\n\n1. First item\n2. Second item\n";
+        let (fm, body) = split_frontmatter(raw).expect("frontmatter");
+        assert_eq!(fm.get("title").map(|s| s.as_str()), Some("Line one\nLine two: subtitle"));
+        assert_eq!(fm.get("updated_at").map(|s| s.as_str()), Some("123456"));
+
+        let (doc_str, _) = markdown_to_tiptap_json(body);
+        let doc: Value = serde_json::from_str(&doc_str).unwrap();
+        let top = doc["content"].as_array().unwrap();
+        assert_eq!(top[0]["type"], "details");
+        assert_eq!(top[0]["attrs"]["headingLevel"], 2);
+        assert_eq!(top[0]["content"][1]["content"][0]["type"], "callout");
+        assert_eq!(top[1]["type"], "table");
+        assert_eq!(top[1]["content"][0]["content"][0]["type"], "tableHeader");
+        assert_eq!(top[1]["content"][1]["content"][0]["content"][0]["content"][0]["marks"][0]["type"], "bold");
+        assert_eq!(top[2]["type"], "image");
+        assert_eq!(top[2]["attrs"]["src"], "/api/files/a.png");
+        assert_eq!(top[3]["type"], "orderedList");
+    }
 }

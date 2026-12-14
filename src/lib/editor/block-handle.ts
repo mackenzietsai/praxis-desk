@@ -139,13 +139,13 @@ class HandleView {
 
     let lineEl: HTMLElement = target.dom;
     if (ITEM_TYPES.has(target.node.type.name)) {
-      lineEl = (target.dom.querySelector(':scope > p, :scope > div > p, :scope > h1, :scope > h2, :scope > h3, :scope > h4') as HTMLElement) ?? target.dom;
+      lineEl = (target.dom.querySelector(':scope > p, :scope > div > p, :scope > h1, :scope > h2, :scope > h3, :scope > h4, :scope > h5') as HTMLElement) ?? target.dom;
     } else if (target.node.type.name === 'callout') {
       lineEl = (target.dom.querySelector(':scope > .callout-icon') as HTMLElement) ?? target.dom;
     } else if (target.node.type.name === 'details') {
       lineEl = (target.dom.querySelector(':scope > div > summary, :scope > summary') as HTMLElement) ?? target.dom;
     } else if (target.node.type.name === 'blockquote') {
-      lineEl = (target.dom.querySelector(':scope > p, :scope > h1, :scope > h2, :scope > h3, :scope > h4') as HTMLElement) ?? target.dom;
+      lineEl = (target.dom.querySelector(':scope > p, :scope > h1, :scope > h2, :scope > h3, :scope > h4, :scope > h5') as HTMLElement) ?? target.dom;
     }
     const lineRect = lineEl.getBoundingClientRect();
     const style = getComputedStyle(lineEl);
@@ -153,10 +153,14 @@ class HandleView {
     const padTop = parseFloat(style.paddingTop) || 0;
     const firstLine = target.node.isTextblock || lineEl !== target.dom ? Math.min(lineHeight, lineRect.height) : Math.min(24, rect.height);
     const optical = target.node.isTextblock ? (parseFloat(style.fontSize) || 16) * 0.094 : 0;
-    const centerY =
+    let centerY =
       target.node.type.name === 'callout'
         ? lineRect.top + lineRect.height / 2
         : (lineEl !== target.dom || target.node.isTextblock ? lineRect.top + padTop : rect.top) + firstLine / 2 + optical;
+    // Keep the handle reachable near the top of the viewport for tall blocks (e.g. callouts wrapping a database).
+    if (rect.top < 56 && rect.bottom > 80) {
+      centerY = Math.max(56, Math.min(rect.bottom - 18, centerY));
+    }
 
     const zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-zoom')) || 1;
     const top = (centerY - hostRect.top) / zoom - 12;
@@ -203,11 +207,22 @@ class HandleView {
     }
 
     // If inside a callout, hovering its left icon/padding targets the callout itself;
-    // hovering an inner block (when multiple blocks exist) targets that inner block cleanly.
+    // hovering its inner content targets the inner block cleanly.
     if (el.classList.contains('callout')) {
       const r = el.getBoundingClientRect();
       const content = el.querySelector(':scope > .callout-content') as HTMLElement | null;
-      if (content && x > r.left + 44 && content.children.length > 1) {
+      if (content && x > r.left + 44) {
+        const innerHit = hitChild(content, y);
+        if (innerHit) el = innerHit;
+      }
+    }
+
+    // Descend into open toggle (`details`) blocks when pointer is below the summary line
+    if (el.tagName === 'DETAILS' || el.hasAttribute('data-details') || el.classList.contains('details')) {
+      const summary = el.querySelector(':scope > summary, :scope > div > summary') as HTMLElement | null;
+      const sr = summary?.getBoundingClientRect();
+      const content = el.querySelector(':scope > [data-type="detailsContent"], :scope > div > [data-type="detailsContent"], :scope > .details-content') as HTMLElement | null;
+      if (content && (!sr || y > sr.bottom + 2)) {
         const innerHit = hitChild(content, y);
         if (innerHit) el = innerHit;
       }
@@ -297,14 +312,14 @@ class HandleView {
       this.hideIndicator();
       return;
     }
-    // Cannot drop a columnList inside itself or create nested columnLists
-    if (this.dragSource.node.type.name === 'columnList') {
+    const draggingColumns = this.dragSource.node.type.name === 'columnList';
+    const srcStart = this.dragSource.pos;
+    const srcEnd = srcStart + this.dragSource.node.nodeSize;
+    // A columnList may move vertically as one block, never inside itself or into a column.
+    if (draggingColumns && hit.pos > srcStart && hit.pos < srcEnd) {
       this.hideIndicator();
       return;
     }
-
-    e.preventDefault();
-    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
 
     const hostRect = this.host.getBoundingClientRect();
     const rect = hit.dom.getBoundingClientRect();
@@ -318,10 +333,17 @@ class HandleView {
         break;
       }
     }
+    if (draggingColumns && columnListPos !== undefined) {
+      this.hideIndicator();
+      return;
+    }
+
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
 
     // Check left/right edge zone for Notion-style column creation / insertion
     const edgeWidth = Math.min(48, Math.max(24, rect.width * 0.16));
-    const canColumn = hit.node.type.name !== 'columnList' && !ITEM_TYPES.has(hit.node.type.name);
+    const canColumn = !draggingColumns && hit.node.type.name !== 'columnList' && !ITEM_TYPES.has(hit.node.type.name);
     let side: DropZone['side'];
     if (canColumn && e.clientX <= rect.left + edgeWidth) {
       side = 'left';

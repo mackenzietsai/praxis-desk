@@ -12,7 +12,7 @@
      the two share a centre at any display scaling or zoom. The knob moves by
      its left edge, not a transform, so it ends that far from the right edge too. */
   .switch {
-    --w: 40px;
+    --w: 32px;
     --h: var(--h-xs);
     position: relative;
     flex: none;
@@ -25,7 +25,7 @@
   }
   @supports (width: round(1px, 1px)) {
     .switch {
-      --w: round(nearest, 40px, var(--dpx));
+      --w: round(nearest, 32px, var(--dpx));
       --h: round(nearest, var(--h-xs), var(--dpx));
     }
   }

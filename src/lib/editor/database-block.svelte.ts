@@ -27,6 +27,21 @@ export const DatabaseNode = Node.create({
       parseHTML: (el: HTMLElement) => el.getAttribute('data-view'),
       renderHTML: (attrs: Record<string, any>) => (attrs.view ? { 'data-view': attrs.view } : {}),
     },
+    sources: {
+      default: null,
+      parseHTML: (el: HTMLElement) => {
+        const raw = el.getAttribute('data-sources');
+        if (!raw) return null;
+        try {
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : null;
+        } catch {
+          return raw.split(',').map((s) => s.trim()).filter(Boolean);
+        }
+      },
+      renderHTML: (attrs: Record<string, any>) =>
+        Array.isArray(attrs.sources) && attrs.sources.length ? { 'data-sources': JSON.stringify(attrs.sources) } : {},
+    },
   }),
   parseHTML: () => [{ tag: 'div[data-database]' }],
   renderHTML({ HTMLAttributes }) {
@@ -42,12 +57,20 @@ export const DatabaseNode = Node.create({
       const props = $state({
         id: node.attrs.id as string,
         view: (node.attrs.view as string | null) ?? null,
+        sources: (Array.isArray(node.attrs.sources) ? node.attrs.sources : null) as string[] | null,
         onview: (view: string) => {
           const pos = typeof getPos === 'function' ? getPos() : undefined;
           if (pos === undefined || editor.isDestroyed) return;
           const current = editor.state.doc.nodeAt(pos);
           if (!current) return;
           editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, view }));
+        },
+        onsources: (sources: string[]) => {
+          const pos = typeof getPos === 'function' ? getPos() : undefined;
+          if (pos === undefined || editor.isDestroyed) return;
+          const current = editor.state.doc.nodeAt(pos);
+          if (!current) return;
+          editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, sources }));
         },
       });
       const app = mount(DatabaseBlock, { target: dom, props });
@@ -56,6 +79,7 @@ export const DatabaseNode = Node.create({
         update: (updated) => {
           if (updated.type.name !== 'databaseBlock' || updated.attrs.id !== props.id) return false;
           props.view = updated.attrs.view ?? null;
+          props.sources = (Array.isArray(updated.attrs.sources) ? updated.attrs.sources : null) as string[] | null;
           return true;
         },
         // Everything inside is the database's: typing, clicks, paste, drags.

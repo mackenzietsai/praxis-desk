@@ -11,17 +11,34 @@
   import SortPanel from './SortPanel.svelte';
   import AutomationsPanel from './AutomationsPanel.svelte';
   import { databases, VIEW_NAMES } from '../databases.svelte';
-  import { canGroup } from './query';
-  import { typeInfo } from './schema';
+  import { canGroup, OPS } from './query';
+  import { COND_COLORS, orderedViewProps, rowsToMarkdown } from './conditional-color';
+  import { option as optionById, typeInfo } from './schema';
   import { store } from '../store.svelte';
   import { ui } from '../ui.svelte';
-  import type { DbView, ViewType } from '../types';
+  import type { ConditionalColorRule, DbView, ViewType } from '../types';
   import { t, type TextKey } from '../i18n';
   type Label = TextKey;
-  type Screen = 'hub' | 'layout' | 'props' | 'filter' | 'sort' | 'group' | 'condColor' | 'editProps' | 'automations' | 'more';
-  type SubmenuKey = 'group' | 'dateProp' | 'endProp' | 'subItems' | 'template' | 'chartX' | 'chartAgg' | 'cover' | 'cardSize' | 'loadLimit';
+  type Screen = 'hub' | 'layout' | 'props' | 'filter' | 'sort' | 'group' | 'condColor' | 'editProps' | 'automations' | 'sources' | 'more';
+  type SubmenuKey = 'group' | 'dateProp' | 'endProp' | 'subItems' | 'template' | 'chartX' | 'chartAgg' | 'cover' | 'cardSize' | 'loadLimit' | 'openIn';
 
-  let { dbId, view, onclose, onswitch }: { dbId: string; view: DbView; onclose: () => void; onswitch: (viewId: string) => void } = $props();
+  let {
+    dbId,
+    view,
+    sources = [],
+    onaddsource,
+    onremovesource,
+    onclose,
+    onswitch,
+  }: {
+    dbId: string;
+    view: DbView;
+    sources?: string[];
+    onaddsource?: (dbId: string) => void;
+    onremovesource?: (dbId: string) => void;
+    onclose: () => void;
+    onswitch: (viewId: string) => void;
+  } = $props();
 
   const LAYOUTS: { type: ViewType; icon: string; hint: Label }[] = [
     { type: 'table', icon: 'table', hint: 'dbTable.layoutHint.table' },
@@ -34,10 +51,10 @@
     { type: 'form', icon: 'form', hint: 'dbTable.layoutHint.form' },
   ];
 
-  const allProps = $derived(databases.props(dbId));
+  const c = $derived(view.config);
+  const allProps = $derived(orderedViewProps(databases.props(dbId), c.order));
   const subs = $derived(databases.subItems(dbId));
   const templates = $derived(databases.templatesOf(dbId));
-  const c = $derived(view.config);
   const cards = $derived(view.type === 'board' || view.type === 'gallery' || view.type === 'list');
   const groupable = $derived(allProps.filter(canGroup));
   const dates = $derived(allProps.filter((p) => p.type === 'date' || p.type === 'created' || p.type === 'edited'));
@@ -47,6 +64,17 @@
   let screen = $state<Screen>('hub');
   let submenu = $state<SubmenuKey | null>(null);
   let newPropName = $state('');
+  let propQuery = $state('');
+  let sourceQuery = $state('');
+  let dragPropId = $state<string | null>(null);
+  let dropTargetId = $state<string | null>(null);
+
+  const openInLabel = $derived(
+    c.openIn === 'center' ? 'Center peek' : c.openIn === 'side' ? 'Side peek' : 'Full page',
+  );
+  const allDatabases = $derived(
+    databases.list.filter((d) => !d.deletedAt && (!sourceQuery.trim() || d.title.toLowerCase().includes(sourceQuery.trim().toLowerCase()))),
+  );
 
   function set(patch: Partial<DbView['config']>) {
     if (c.locked) {
@@ -57,12 +85,15 @@
   }
 
   function visible(id: string): boolean {
+    const p = allProps.find((x) => x.id === id);
+    if (p?.type === 'title') return !(c.hidden ?? []).includes(id);
     if (view.type === 'table') return !(c.hidden ?? []).includes(id);
     return c.shown ? c.shown.includes(id) : false;
   }
 
   function toggle(id: string) {
-    if (view.type === 'table') {
+    const p = allProps.find((x) => x.id === id);
+    if (view.type === 'table' || p?.type === 'title') {
       const hidden = c.hidden ?? [];
       set({ hidden: hidden.includes(id) ? hidden.filter((x) => x !== id) : [...hidden, id] });
     } else {
@@ -71,7 +102,58 @@
     }
   }
 
-  const visibleCount = $derived(allProps.filter((p) => p.type !== 'title' && visible(p.id)).length);
+  function showAllProps() {
+    if (view.type === 'table') {
+      set({ hidden: [] });
+    } else {
+      const titleProp = allProps.find((p) => p.type === 'title');
+      const hidden = titleProp ? (c.hidden ?? []).filter((id) => id !== titleProp.id) : c.hidden;
+      set({ hidden, shown: allProps.filter((p) => p.type !== 'title').map((p) => p.id) });
+    }
+  }
+
+  function hideAllProps() {
+    if (view.type === 'table') {
+      const titleId = allProps.find((p) => p.type === 'title')?.id;
+      set({ hidden: allProps.filter((p) => p.id !== titleId).map((p) => p.id) });
+    } else {
+      set({ shown: [] });
+    }
+  }
+
+  function dropReorderProp(targetId: string) {
+    if (!dragPropId || dragPropId === targetId) {
+      dragPropId = null;
+      dropTargetId = null;
+      return;
+    }
+    const ids = allProps.map((p) => p.id).filter((id) => id !== dragPropId);
+    const ti = ids.indexOf(targetId);
+    if (ti >= 0) {
+      ids.splice(ti, 0, dragPropId);
+      set({ order: ids });
+    }
+    dragPropId = null;
+    dropTargetId = null;
+  }
+
+  function stepProp(id: string, delta: -1 | 1) {
+    const ids = allProps.map((p) => p.id);
+    const idx = ids.indexOf(id);
+    const target = idx + delta;
+    if (idx < 0 || target < 0 || target >= ids.length) return;
+    [ids[idx], ids[target]] = [ids[target], ids[idx]];
+    set({ order: ids });
+  }
+
+  const visibleCount = $derived(allProps.filter((p) => visible(p.id)).length);
+  const filteredProps = $derived(
+    propQuery.trim()
+      ? allProps.filter((p) => p.name.toLowerCase().includes(propQuery.trim().toLowerCase()))
+      : allProps,
+  );
+  const shownProps = $derived(filteredProps.filter((p) => visible(p.id)));
+  const hiddenProps = $derived(filteredProps.filter((p) => !visible(p.id)));
   const filterCount = $derived((c.filters ?? []).length);
   const filterSummary = $derived.by(() => {
     if (!filterCount) return '';
@@ -203,6 +285,17 @@
         })),
       };
     }
+    if (submenu === 'openIn') {
+      const cur = c.openIn ?? 'full';
+      return {
+        title: 'Open pages in',
+        items: [
+          { label: 'Side peek', active: cur === 'side', pick: () => set({ openIn: 'side' }) },
+          { label: 'Center peek', active: cur === 'center', pick: () => set({ openIn: 'center' }) },
+          { label: 'Full page', active: cur === 'full', pick: () => set({ openIn: 'full' }) },
+        ],
+      };
+    }
     return null;
   });
 
@@ -213,10 +306,45 @@
     onclose();
   }
 
+  function exportMarkdown() {
+    const rows = databases.query(dbId, view, '').rows;
+    const cols = allProps.filter((p) => !(c.hidden ?? []).includes(p.id));
+    const md = rowsToMarkdown(dbId, cols, rows);
+    const blob = new Blob([md], { type: 'text/markdown' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${(dbTitle || 'database').replace(/[/\\:*?"<>|]/g, '_')}.md`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    ui.toast('Exported Markdown');
+    onclose();
+  }
+
+  const condRules = $derived(c.conditionalColors ?? []);
+  function addColorRule() {
+    const p = allProps.find((x) => x.type !== 'button') ?? allProps[0];
+    if (!p) return;
+    const kind = databases.kind(dbId, p);
+    const rule: ConditionalColorRule = {
+      id: crypto.randomUUID().slice(0, 8),
+      prop: p.id,
+      op: OPS[kind][0].op,
+      value: '',
+      color: 'blue',
+    };
+    set({ conditionalColors: [...condRules, rule] });
+  }
+  function updateColorRule(id: string, patch: Partial<ConditionalColorRule>) {
+    set({ conditionalColors: condRules.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
+  }
+  function removeColorRule(id: string) {
+    set({ conditionalColors: condRules.filter((r) => r.id !== id) });
+  }
+
   function addProp() {
     const name = newPropName.trim();
     if (!name) return;
-    void databases.addProperty(dbId, name, 'text');
+    void databases.addProperty(dbId, 'text', { name });
     newPropName = '';
   }
 </script>
@@ -279,9 +407,9 @@
 
     <div class="pop-sep"></div>
     <div class="pop-head">Data source settings</div>
-    <button class="pop-item" onclick={() => { store.open(dbId); onclose(); }}>
+    <button class="pop-item" onclick={() => { if (onaddsource || sources.length > 1) screen = 'sources'; else { store.open(dbId); onclose(); } }}>
       <Icon name="database" size={15} /><span class="grow">Source</span>
-      <span class="val">{dbTitle}</span><Icon name="chevron-right" size={14} />
+      <span class="val">{sources.length > 1 ? `${dbTitle} (+${sources.length - 1})` : dbTitle}</span><Icon name="chevron-right" size={14} />
     </button>
     <button class="pop-item" onclick={() => (screen = 'editProps')}>
       <Icon name="list" size={15} /><span class="grow">Edit properties</span>
@@ -339,6 +467,10 @@
     {/if}
     {#if view.type === 'table'}
       <div class="pop-row">
+        <span class="label">Show vertical lines</span>
+        <Switch on={c.verticalLines !== false} label="Show vertical lines" onchange={() => set({ verticalLines: c.verticalLines === false })} />
+      </div>
+      <div class="pop-row">
         <span class="label">{t('dbTable.view.wrap')}</span>
         <Switch on={!!c.wrap} label={t('dbTable.view.wrap')} onchange={() => set({ wrap: !c.wrap })} />
       </div>
@@ -354,6 +486,12 @@
           onchange={(v) => set({ newRows: v as 'top' | 'bottom' })}
         />
       </div>
+    {/if}
+    {#if view.type !== 'form'}
+      <button class="pop-item" onclick={() => (submenu = 'openIn')}>
+        <span class="grow label">Open pages in</span>
+        <span class="val">{openInLabel}</span><Icon name="chevron-right" size={14} />
+      </button>
     {/if}
     {#if view.type === 'calendar' || view.type === 'timeline'}
       <button class="pop-item" onclick={() => (submenu = 'dateProp')}>
@@ -445,20 +583,125 @@
       </button>
       <button class="close-x" onclick={onclose} aria-label="Close"><Icon name="x" size={14} /></button>
     </div>
-    <div class="pop-head">
-      <span>{view.type === 'table' ? t('dbTable.view.columns') : t('dbTable.view.onEachCard')}</span>
-      {#if cards && c.shown}<button class="link" onclick={() => set({ shown: undefined })}>{t('dbTable.view.automatic')}</button>{/if}
+    <div class="prop-search-row">
+      <input class="pop-input small" placeholder="Search for a property..." bind:value={propQuery} aria-label="Search for a property" />
     </div>
     {#if cards && !c.shown}<p class="note">{t('dbTable.view.automaticNote')}</p>{/if}
-    {#each allProps as p (p.id)}
-      {#if p.type !== 'title'}
-        <button class="pop-item" onclick={() => toggle(p.id)}>
+
+    <div class="pop-head">
+      <span>Shown ({shownProps.length})</span>
+      <div class="head-links">
+        {#if cards && c.shown}<button class="link" onclick={() => set({ shown: undefined })}>{t('dbTable.view.automatic')}</button>{/if}
+        <button class="link" onclick={hideAllProps}>Hide all</button>
+      </div>
+    </div>
+    <div class="props-scroll">
+      {#each shownProps as p (p.id)}
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div
+          class="vis-row"
+          class:drop-target={dropTargetId === p.id && dragPropId !== p.id}
+          ondragover={(e) => { if (dragPropId) { e.preventDefault(); dropTargetId = p.id; } }}
+          ondragleave={() => { if (dropTargetId === p.id) dropTargetId = null; }}
+          ondrop={(e) => { e.preventDefault(); dropReorderProp(p.id); }}
+        >
+          <span
+            class="vis-grip"
+            draggable="true"
+            role="button"
+            tabindex="-1"
+            aria-label="Drag to reorder {p.name}"
+            ondragstart={() => (dragPropId = p.id)}
+            ondragend={() => { dragPropId = null; dropTargetId = null; }}
+          ><Icon name="grip" size={12} /></span>
           <Icon name={typeInfo(p.type).icon} size={14} />
-          <span class="grow">{p.name}</span>
-          <Icon name={visible(p.id) ? 'eye' : 'eye-off'} size={14} />
-        </button>
+          <span class="grow prop-name">{p.name}</span>
+          <span class="step-btns">
+            <button type="button" class="mini-act" onclick={() => stepProp(p.id, -1)} aria-label="Move up" title="Move up"><Icon name="arrow-up" size={11} /></button>
+            <button type="button" class="mini-act" onclick={() => stepProp(p.id, 1)} aria-label="Move down" title="Move down"><Icon name="arrow-down" size={11} /></button>
+          </span>
+          <button type="button" class="eye-btn" onclick={() => toggle(p.id)} aria-label="Hide {p.name}" title="Hide in view">
+            <Icon name="eye" size={14} />
+          </button>
+        </div>
+      {/each}
+
+      {#if hiddenProps.length > 0}
+        <div class="pop-sep"></div>
+        <div class="pop-head">
+          <span>Hidden ({hiddenProps.length})</span>
+          <button class="link" onclick={showAllProps}>Show all</button>
+        </div>
+        {#each hiddenProps as p (p.id)}
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div
+            class="vis-row muted"
+            class:drop-target={dropTargetId === p.id && dragPropId !== p.id}
+            ondragover={(e) => { if (dragPropId) { e.preventDefault(); dropTargetId = p.id; } }}
+            ondragleave={() => { if (dropTargetId === p.id) dropTargetId = null; }}
+            ondrop={(e) => { e.preventDefault(); dropReorderProp(p.id); }}
+          >
+            <span
+              class="vis-grip"
+              draggable="true"
+              role="button"
+              tabindex="-1"
+              aria-label="Drag to reorder {p.name}"
+              ondragstart={() => (dragPropId = p.id)}
+              ondragend={() => { dragPropId = null; dropTargetId = null; }}
+            ><Icon name="grip" size={12} /></span>
+            <Icon name={typeInfo(p.type).icon} size={14} />
+            <span class="grow prop-name">{p.name}</span>
+            <span class="step-btns">
+              <button type="button" class="mini-act" onclick={() => stepProp(p.id, -1)} aria-label="Move up" title="Move up"><Icon name="arrow-up" size={11} /></button>
+              <button type="button" class="mini-act" onclick={() => stepProp(p.id, 1)} aria-label="Move down" title="Move down"><Icon name="arrow-down" size={11} /></button>
+            </span>
+            <button type="button" class="eye-btn" onclick={() => toggle(p.id)} aria-label="Show {p.name}" title="Show in view">
+              <Icon name="eye-off" size={14} />
+            </button>
+          </div>
+        {/each}
       {/if}
+    </div>
+  </div>
+{:else if screen === 'sources'}
+  <div class="settings">
+    <div class="sub-head">
+      <button class="back-btn" onclick={() => (screen = 'hub')}>
+        <Icon name="chevron-left" size={14} />
+        <span>Data sources</span>
+      </button>
+      <button class="close-x" onclick={onclose} aria-label="Close"><Icon name="x" size={14} /></button>
+    </div>
+    <div class="pop-head"><span>Connected databases ({sources.length || 1})</span></div>
+    {#each (sources.length ? sources : [dbId]) as sId (sId)}
+      {@const sp = store.byId.get(sId)}
+      <div class="vis-row">
+        <Icon name="database" size={14} />
+        <button type="button" class="grow prop-name left-txt" onclick={() => { store.open(sId); onclose(); }}>
+          {sp?.title || t('common.untitledDatabase')}
+        </button>
+        {#if onremovesource && (sources.length > 1) && sId !== dbId}
+          <button type="button" class="mini-act" onclick={() => onremovesource(sId)} aria-label="Remove source" title="Remove from this block"><Icon name="x" size={12} /></button>
+        {/if}
+      </div>
     {/each}
+    {#if onaddsource}
+      <div class="pop-sep"></div>
+      <div class="pop-head"><span>Link another database to this block</span></div>
+      <div class="prop-search-row">
+        <input class="pop-input small" placeholder="Search databases..." bind:value={sourceQuery} aria-label="Search databases" />
+      </div>
+      <div class="props-scroll">
+        {#each allDatabases.filter((d) => !(sources.length ? sources : [dbId]).includes(d.id)).slice(0, 40) as d (d.id)}
+          <button type="button" class="pop-item" onclick={() => { onaddsource(d.id); screen = 'hub'; }}>
+            <Icon name="database" size={14} />
+            <span class="grow">{d.title || t('common.untitledDatabase')}</span>
+            <Icon name="plus" size={13} />
+          </button>
+        {/each}
+      </div>
+    {/if}
   </div>
 {:else if screen === 'filter'}
   <div class="settings">
@@ -511,15 +754,93 @@
       </button>
       <button class="close-x" onclick={onclose} aria-label="Close"><Icon name="x" size={14} /></button>
     </div>
-    <p class="note">Color rows by Select or Status properties in Table, Board, and Gallery views.</p>
-    {#each allProps.filter((p) => p.type === 'select' || p.type === 'status') as p (p.id)}
-      <button class="pop-item" onclick={() => { set({ group: p.id }); screen = 'hub'; }}>
-        <Icon name={typeInfo(p.type).icon} size={14} /><span class="grow">{p.name}</span>
-        {#if c.group === p.id}<Icon name="check" size={14} />{/if}
-      </button>
-    {:else}
-      <p class="note">No Select or Status properties yet.</p>
-    {/each}
+    <p class="note">Highlight matching rows or cards across Table, Board, Gallery, and List views.</p>
+    <div class="props-scroll">
+      {#each condRules as rule (rule.id)}
+        {@const rp = allProps.find((x) => x.id === rule.prop)}
+        {@const rKind = rp ? databases.kind(dbId, rp) : 'text'}
+        {@const rOps = OPS[rKind]}
+        {@const opInfo = rOps.find((o) => o.op === rule.op) ?? rOps[0]}
+        <div class="cc-rule" class:cc-off={rule.disabled}>
+          <div class="cc-top">
+            <select
+              class="pop-input small"
+              value={rule.prop}
+              onchange={(e) => {
+                const pid = (e.currentTarget as HTMLSelectElement).value;
+                const np = allProps.find((x) => x.id === pid);
+                const nk = np ? databases.kind(dbId, np) : 'text';
+                updateColorRule(rule.id, { prop: pid, op: OPS[nk][0].op, value: '' });
+              }}
+            >
+              {#each allProps.filter((x) => x.type !== 'button') as p (p.id)}
+                <option value={p.id}>{p.name}</option>
+              {/each}
+            </select>
+            <select
+              class="pop-input small"
+              value={rule.op}
+              onchange={(e) => updateColorRule(rule.id, { op: (e.currentTarget as HTMLSelectElement).value })}
+            >
+              {#each rOps as o (o.op)}
+                <option value={o.op}>{o.label}</option>
+              {/each}
+            </select>
+            <button type="button" class="mini-act" onclick={() => updateColorRule(rule.id, { disabled: !rule.disabled })} title={rule.disabled ? 'Enable' : 'Disable'}>
+              <Icon name={rule.disabled ? 'eye-off' : 'eye'} size={12} />
+            </button>
+            <button type="button" class="mini-act" onclick={() => removeColorRule(rule.id)} title="Remove rule">
+              <Icon name="trash" size={12} />
+            </button>
+          </div>
+          <div class="cc-bot">
+            {#if opInfo.input === 'options' && rp && (rp.type === 'select' || rp.type === 'status' || rp.type === 'multiSelect')}
+              {@const curVal = Array.isArray(rule.value) ? String(rule.value[0] ?? '') : String(rule.value ?? '')}
+              <select
+                class="pop-input small grow"
+                value={curVal}
+                onchange={(e) => {
+                  const v = (e.currentTarget as HTMLSelectElement).value;
+                  updateColorRule(rule.id, { value: v ? [v] : [] });
+                }}
+              >
+                <option value="">Any option...</option>
+                {#each (rp.config.options ?? []) as opt (opt.id)}
+                  <option value={opt.id}>{opt.name}</option>
+                {/each}
+              </select>
+            {:else if opInfo.input !== 'none'}
+              <input
+                class="pop-input small grow"
+                type={opInfo.input === 'number' || opInfo.input === 'days' ? 'number' : opInfo.input === 'date' ? 'date' : 'text'}
+                placeholder="Value..."
+                value={typeof rule.value === 'string' || typeof rule.value === 'number' ? String(rule.value) : ''}
+                oninput={(e) => updateColorRule(rule.id, { value: (e.currentTarget as HTMLInputElement).value })}
+              />
+            {:else}
+              <span class="grow note">No value needed</span>
+            {/if}
+            <div class="cc-swatches">
+              {#each COND_COLORS as sw (sw.id)}
+                <button
+                  type="button"
+                  class="cc-swatch"
+                  class:on={rule.color === sw.id}
+                  style:background={sw.bg}
+                  data-color={sw.id}
+                  onclick={() => updateColorRule(rule.id, { color: sw.id })}
+                  title={sw.label}
+                  aria-label={sw.label}
+                ></button>
+              {/each}
+            </div>
+          </div>
+        </div>
+      {/each}
+    </div>
+    <button type="button" class="pop-item" onclick={addColorRule}>
+      <Icon name="plus" size={14} /><span class="grow">New color rule</span>
+    </button>
   </div>
 {:else if screen === 'editProps'}
   <div class="settings">
@@ -592,6 +913,9 @@
     {/if}
     <button class="pop-item" onclick={() => { void databases.exportCsv(dbId, view.id); onclose(); }}>
       <Icon name="download" size={15} /><span class="grow">{t('dbTable.view.exportCsv')}</span><span class="hint">{t('dbTable.view.opensInExcel')}</span>
+    </button>
+    <button class="pop-item" onclick={exportMarkdown}>
+      <Icon name="download" size={15} /><span class="grow">Export Markdown</span><span class="hint">.md</span>
     </button>
     <button class="pop-item" onclick={async () => { const v = await databases.duplicateView(dbId, view.id); if (v) onswitch(v.id); onclose(); }}>
       <Icon name="copy" size={15} /><span class="grow">{t('dbTable.view.duplicate')}</span>
@@ -811,5 +1135,119 @@
   }
   .link:hover {
     color: var(--text);
+  }
+  .prop-search-row {
+    padding: 2px 4px 6px;
+  }
+  .prop-search-row input {
+    width: 100%;
+  }
+  .head-links {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .props-scroll {
+    max-height: 290px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    padding-right: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .vis-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 28px;
+    padding: 2px 6px 2px 4px;
+    border-radius: var(--r-xs);
+    font-size: var(--fs-body-ui);
+    color: var(--text);
+  }
+  .vis-row.muted {
+    color: var(--text-3);
+  }
+  .vis-row:hover {
+    background: var(--fill);
+  }
+  .vis-row.drop-target {
+    box-shadow: 0 -2px 0 0 var(--accent);
+  }
+  .vis-grip {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 16px;
+    height: 22px;
+    color: var(--text-3);
+    opacity: 0.45;
+    cursor: grab;
+  }
+  .vis-row:hover .vis-grip {
+    opacity: 1;
+  }
+  .step-btns {
+    display: inline-flex;
+    align-items: center;
+    gap: 1px;
+    opacity: 0;
+  }
+  .vis-row:hover .step-btns {
+    opacity: 1;
+  }
+  .mini-act,
+  .eye-btn {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: var(--r-xs);
+    color: var(--text-3);
+  }
+  .mini-act:hover,
+  .eye-btn:hover {
+    background: var(--fill-2);
+    color: var(--text);
+  }
+  .left-txt {
+    text-align: left;
+  }
+  .cc-rule {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 6px;
+    margin-bottom: 4px;
+    border-radius: var(--r-sm);
+    background: var(--fill);
+  }
+  .cc-rule.cc-off {
+    opacity: 0.5;
+  }
+  .cc-top, .cc-bot {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .cc-top select {
+    min-width: 0;
+    flex: 1;
+  }
+  .cc-swatches {
+    display: flex;
+    gap: 3px;
+    flex: none;
+  }
+  .cc-swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1.5px solid var(--separator-strong);
+  }
+  .cc-swatch.on {
+    border-color: var(--accent);
+    transform: scale(1.15);
   }
 </style>

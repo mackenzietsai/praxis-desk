@@ -46,7 +46,9 @@
     "@tiptap/y-tiptap": "^3.0.10",
     "d3-force": "^3.0.0",
     "katex": "^0.18.10",
+    "lowlight": "^3.3.0",
     "marked": "^18.2.1",
+    "mermaid": "^12.4.1",
     "y-partyserver": "^2.2.0",
     "y-protocols": "^1.0.7",
     "yjs": "^13.6.33"

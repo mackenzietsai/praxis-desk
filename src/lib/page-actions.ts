@@ -219,6 +219,28 @@ export function pageMenuItems(id: string, opts: { words?: number; sidebar?: bool
     );
   }
   items.push({ label: t('common.actions.duplicate'), icon: 'copy', action: () => void store.duplicate(id) });
+  items.push({
+    label: 'Move to...',
+    icon: 'arrow-right',
+    action: () => {
+      const targets = Array.from(store.byId.values())
+        .filter((p) => !p.deletedAt && p.id !== id && p.kind !== 'database')
+        .slice(0, 28);
+      ui.openMenu({
+        x: Math.max(40, Math.round(window.innerWidth / 2 - 120)),
+        y: Math.max(80, Math.round(window.innerHeight / 3)),
+        items: [
+          { header: 'Move page to...' },
+          { label: 'Workspace Root (top level)', icon: 'home', action: () => void store.move(id, null, 0) },
+          ...targets.map((target) => ({
+            label: target.title || t('common.untitled'),
+            icon: 'page',
+            action: () => void store.move(id, target.id, 0),
+          })),
+        ],
+      });
+    },
+  });
   // A database row can become a template; a template makes rows.
   const row = databases.rows[id];
   if (row && !row.template) items.push({ label: t('pages.menu.saveAsTemplate'), icon: 'template', action: () => void databases.newTemplate(row.dbId, row) });

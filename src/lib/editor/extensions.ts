@@ -11,6 +11,7 @@ import Typography from '@tiptap/extension-typography';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Callout } from './callout';
+import { NotionCodeBlock } from './code-block';
 import { ColumnList, Column } from './columns';
 import { Mention, PageLink } from './page-link';
 import { SlashCommand } from './slash';
@@ -29,6 +30,7 @@ import CollaborationCaret from '@tiptap/extension-collaboration-caret';
 import { RemoteGlow } from './remote-glow';
 import type { Doc as YDoc } from 'yjs';
 import { normalizeFileUrl, storedName } from '../api';
+import { store } from '../store.svelte';
 import { ui } from '../ui.svelte';
 import { t } from '../i18n';
 
@@ -101,6 +103,15 @@ const LinkOpener = Extension.create({
           handleClick(_view, _pos, event) {
             const a = (event.target as HTMLElement).closest('a[href]') as HTMLAnchorElement | null;
             if (!a) return false;
+            const rawHref = a.getAttribute('href') || a.href || '';
+            const internalMatch = rawHref.match(/^(?:https?:\/\/[^/]+)?\/p\/([0-9a-f-]{36})(?:[?#].*)?$/i);
+            if (internalMatch) {
+              if (event.ctrlKey || event.metaKey || !_view.editable || event.button === 0) {
+                event.preventDefault();
+                store.open(internalMatch[1]);
+                return true;
+              }
+            }
             if (event.ctrlKey || event.metaKey || !_view.editable) {
               event.preventDefault();
               openUrl(a.href).catch(ui.error);
@@ -240,9 +251,9 @@ export function buildExtensions(handle: BlockHandleOptions, collab?: CollabSetup
     StarterKit.configure({
       // A shared page's undo comes with Collaboration (and undoes only your own edits).
       ...(collab ? { undoRedo: false as const } : {}),
-      heading: { levels: [1, 2, 3, 4] },
+      heading: { levels: [1, 2, 3, 4, 5] },
       dropcursor: { color: '#2383e2', width: 2 },
-      codeBlock: { enableTabIndentation: true, tabSize: 2, HTMLAttributes: { spellcheck: 'false' } },
+      codeBlock: false,
       link: {
         openOnClick: false,
         autolink: true,
@@ -298,6 +309,7 @@ export function buildExtensions(handle: BlockHandleOptions, collab?: CollabSetup
       },
     }),
     Callout,
+    NotionCodeBlock.configure({ enableTabIndentation: true, tabSize: 2, HTMLAttributes: { spellcheck: 'false' } }),
     ColumnList,
     Column,
     PageLink,

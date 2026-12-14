@@ -16,7 +16,8 @@
   import { databases } from '../databases.svelte';
   import { store } from '../store.svelte';
   import { ui } from '../ui.svelte';
-  import { HAS_OPTIONS, NUMBER_FORMATS, ROLLUP_FNS, STATUS_GROUPS, TYPES, TYPE_GROUPS, TYPE_GROUP_LABELS, newOption, options, typeInfo } from './schema';
+  import { CALC_LABELS, HAS_OPTIONS, NUMBER_FORMATS, ROLLUP_FNS, STATUS_GROUPS, TYPES, TYPE_GROUPS, TYPE_GROUP_LABELS, calcsFor, newOption, options, typeInfo } from './schema';
+  import { canGroup } from './query';
   import { NO_ROOM } from './freeze';
   import { t } from '../i18n';
   import { fmt } from '../i18n/format';
@@ -51,7 +52,7 @@
   // The menu is for one property; inputs blurring as it closes still see it.
   const prop = untrack(() => propIn);
   let picking = $state(false);
-  let subMenu = $state<null | 'visibility' | 'relDb' | 'rollupRel' | 'rollupTarget' | 'rollupFn'>(null);
+  let subMenu = $state<null | 'visibility' | 'relDb' | 'rollupRel' | 'rollupTarget' | 'rollupFn' | 'calc'>(null);
   let relDbSearch = $state('');
   let nameInput = $state<HTMLInputElement>();
   const isTitle = $derived(prop.type === 'title');
@@ -135,6 +136,7 @@
 
   function sort(dir: 'asc' | 'desc') {
     if (!view) return;
+    if (view.config.locked) { ui.toast('View is locked'); return; }
     const rest = (view.config.sorts ?? []).filter((s) => s.prop !== prop.id);
     databases.updateView(dbId, view.id, { sorts: [{ prop: prop.id, dir }, ...rest] });
     onclose();
@@ -142,7 +144,21 @@
 
   function hide() {
     if (!view) return;
-    databases.updateView(dbId, view.id, { hidden: [...new Set([...(view.config.hidden ?? []), prop.id])] });
+    if (view.config.locked) { ui.toast('View is locked'); return; }
+    if (view.type === 'table' || prop.type === 'title') {
+      databases.updateView(dbId, view.id, { hidden: [...new Set([...(view.config.hidden ?? []), prop.id])] });
+    } else {
+      const current = view.config.shown ?? databases.props(dbId).filter((p) => p.type !== 'title').map((p) => p.id);
+      databases.updateView(dbId, view.id, { shown: current.filter((x) => x !== prop.id) });
+    }
+    onclose();
+  }
+
+  function groupByHere() {
+    if (!view) return;
+    if (view.config.locked) { ui.toast('View is locked'); return; }
+    const next = view.config.group === prop.id ? null : prop.id;
+    databases.updateView(dbId, view.id, { group: next });
     onclose();
   }
 
@@ -161,6 +177,7 @@
 
   function freezeHere() {
     if (!view || freezeBlocked) return;
+    if (view.config.locked) { ui.toast('View is locked'); return; }
     if (recheckFreeze && !recheckFreeze(prop.id)) {
       freezeDenied = true;
       return;
@@ -171,6 +188,7 @@
 
   function unfreeze() {
     if (!view) return;
+    if (view.config.locked) { ui.toast('View is locked'); return; }
     databases.updateView(dbId, view.id, { freezeThrough: null });
     onclose();
   }
@@ -215,6 +233,25 @@
           <span class="hint">{info.hint}</span>
         </button>
       {/each}
+    {/each}
+  {:else if subMenu === 'calc' && view}
+    <div class="pop-head">
+      <button class="back" onclick={() => (subMenu = null)}><Icon name="chevron-left" size={13} /> {t('dbTable.calculate')}</button>
+    </div>
+    {@const curCalc = view.config.calc?.[prop.id] ?? 'none'}
+    {#each calcsFor(databases.kind(dbId, prop)) as fn (fn)}
+      <button
+        class="pop-item"
+        class:active={curCalc === fn}
+        onclick={() => {
+          if (view.config.locked) { ui.toast('View is locked'); return; }
+          databases.updateView(dbId, view.id, { calc: { ...(view.config.calc ?? {}), [prop.id]: fn } });
+          onclose();
+        }}
+      >
+        <span class="grow">{CALC_LABELS[fn]}</span>
+        {#if curCalc === fn}<Icon name="check" size={13} />{/if}
+      </button>
     {/each}
   {:else if subMenu === 'visibility'}
     <div class="pop-head">
@@ -475,8 +512,23 @@
           </button>
         {/if}
         {#if !isTitle}<button class="pop-item" onclick={hide}><Icon name="eye-off" size={15} /><span class="grow">{t('dbEdit.property.hide')}</span></button>{/if}
+        {#if canGroup(prop)}
+          <button class="pop-item" onclick={groupByHere}>
+            <Icon name="layers" size={15} />
+            <span class="grow">{view.config.group === prop.id ? 'Ungroup' : 'Group by this property'}</span>
+            {#if view.config.group === prop.id}<Icon name="check" size={13} />{/if}
+          </button>
+        {/if}
       {/if}
       {#if view.type === 'table'}
+        {#if prop.type !== 'button'}
+          <button class="pop-item" onclick={() => (subMenu = 'calc')}>
+            <Icon name="sigma" size={15} />
+            <span class="grow">{t('dbTable.calculate')}</span>
+            <span class="hint">{CALC_LABELS[view.config.calc?.[prop.id] ?? 'none']}</span>
+            <Icon name="chevron-right" size={13} />
+          </button>
+        {/if}
         <div class="pop-sep"></div>
         <button
           class="pop-item"

@@ -14,6 +14,7 @@
   import { prefs } from '../prefs.svelte';
   import { store } from '../store.svelte';
   import { ui } from '../ui.svelte';
+  import { openRowPage } from './open-row';
   import { t, type MessageKey } from '../i18n';
   import { fmt } from '../i18n/format';
   import { Progressive } from '../progressive.svelte';
@@ -206,7 +207,7 @@
     if (e.button !== 0) return;
     e.stopPropagation();
     if (!editable) {
-      if (mode === 'move') store.open(row.id);
+      if (mode === 'move') openRowPage(row.id, view);
       return;
     }
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
@@ -225,7 +226,7 @@
     drag = null;
     if (!d) return;
     if (!d.moved) {
-      if (d.mode === 'move') store.open(row.id);
+      if (d.mode === 'move') openRowPage(row.id, view);
       return;
     }
     if (!d.delta || !prop) return;
@@ -390,7 +391,7 @@
                       aria-label={t('dbViews.titleField')}
                     />
                   {:else}
-                    <button class="title" onclick={() => store.open(row.id)} ondblclick={() => (naming = row.id)}>
+                    <button class="title" onclick={() => openRowPage(row.id, view)} ondblclick={() => (naming = row.id)}>
                       {#if page?.icon}<span class="emoji"><PageIcon icon={page.icon} /></span>{:else}<Icon name="page" size={14} />{/if}
                       <span class="t" class:untitled={!page?.title}>{page?.title || t('common.untitled')}</span>
                     </button>
@@ -425,7 +426,7 @@
                     onpointermove={onBarMove}
                     onpointerup={() => onBarUp(row)}
                     onpointercancel={() => (drag = null)}
-                    onkeydown={(e) => e.key === 'Enter' && store.open(row.id)}
+                    onkeydown={(e) => e.key === 'Enter' && openRowPage(row.id, view)}
                   >
                     {#if editable}
                       <span class="grip left" onpointerdown={(e) => onBarDown(e, row, 'start')} onpointermove={onBarMove} onpointerup={() => onBarUp(row)}></span>

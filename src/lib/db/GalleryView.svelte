@@ -9,14 +9,19 @@
   import { pinFirst } from './query';
   import type { DbRow, DbView } from '../types';
 
-  let { dbId, view, rows }: { dbId: string; view: DbView; rows: DbRow[] } = $props();
+  let { dbId, view, rows, embedded = false }: { dbId: string; view: DbView; rows: DbRow[]; embedded?: boolean } = $props();
 
   const c = $derived(view.config);
   const min = $derived(c.cardSize === 'small' ? 180 : c.cardSize === 'large' ? 320 : 240);
   const lazy = new Progressive(60, 90);
+  let embCap = $state(15);
+  $effect(() => { void view.id; embCap = 15; });
   /** Cards added here come first (on screen at once) until the view is left. */
   let fresh = $state<string[]>([]);
-  const cap = $derived(c.loadLimit && c.loadLimit > 0 ? Math.min(c.loadLimit, lazy.limit) : lazy.limit);
+  const cap = $derived.by(() => {
+    const base = embedded ? embCap : lazy.limit;
+    return c.loadLimit && c.loadLimit > 0 ? Math.min(c.loadLimit, base) : base;
+  });
   const shown = $derived(pinFirst(rows, fresh).slice(0, cap));
   let editing = $state<string | null>(null);
 
@@ -36,9 +41,28 @@
   {/each}
   <button class="new" onclick={add}><Icon name="plus" size={16} /> {t('common.actions.new')}</button>
 </div>
-{#if shown.length < rows.length}<div class="more" {@attach lazy.more}></div>{/if}
+{#if shown.length < rows.length}
+  {#if embedded}
+    <button class="load-more" onclick={() => (embCap += 30)}>Load more ({rows.length - shown.length})</button>
+  {:else}
+    <div class="more" {@attach lazy.more}></div>
+  {/if}
+{/if}
 
 <style>
+  .load-more {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    margin-bottom: 10px;
+    border-radius: var(--r-sm);
+    font-size: var(--fs-ui);
+    color: var(--text-3);
+  }
+  .load-more:hover {
+    background: var(--fill);
+    color: var(--text);
+  }
   .gallery {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(var(--min), 1fr));

@@ -4,23 +4,37 @@
   import { tick } from 'svelte';
   import Icon from '../components/Icon.svelte';
   import Value from './Value.svelte';
+  import CellEditor from './CellEditor.svelte';
+  import PropertyMenu from './PropertyMenu.svelte';
   import { databases } from '../databases.svelte';
   import { store } from '../store.svelte';
   import { ui } from '../ui.svelte';
+  import { openRowPage } from './open-row';
+  import { orderedViewProps, rowConditionalColor } from './conditional-color';
   import { t } from '../i18n';
   import { fmt } from '../i18n/format';
   import { Progressive, takeGrouped } from '../progressive.svelte';
   import { pinFirst, type Group } from './query';
   import type { DbRow, DbView, Property } from '../types';
 
-  let { dbId, view, rows, groups }: { dbId: string; view: DbView; rows: DbRow[]; groups: Group[] | null } = $props();
+  let { dbId, view, rows, groups, embedded = false }: { dbId: string; view: DbView; rows: DbRow[]; groups: Group[] | null; embedded?: boolean } = $props();
 
   const c = $derived(view.config);
   const AUTO_SKIP = new Set(['title', 'created', 'edited', 'text', 'id']);
-  const allProps = $derived(databases.props(dbId));
+  const allProps = $derived(orderedViewProps(databases.props(dbId), c.order));
+  const titleProp = $derived(allProps.find((p) => p.type === 'title'));
+  const showLineTitle = $derived(!titleProp || !(c.hidden ?? []).includes(titleProp.id));
   const lazy = new Progressive(80, 150);
+  let embCap = $state(15);
+  $effect(() => { void view.id; embCap = 15; });
+  const rowCap = $derived.by(() => {
+    const base = embedded ? embCap : lazy.limit;
+    return c.loadLimit && c.loadLimit > 0 ? Math.min(c.loadLimit, base) : base;
+  });
   /** Rows added here come first (on screen at once) until the view is left. */
   let fresh = $state<string[]>([]);
+  let cellEdit = $state<{ row: DbRow; prop: Property; el: Element } | null>(null);
+  let propMenu = $state<{ prop: Property; el: Element } | null>(null);
   // Sub-items sit under their parent (folded until opened).
   const nested = $derived((c.subItems ?? 'nested') === 'nested' && !!databases.subItems(dbId));
   const shaped = $derived.by(() => {
@@ -37,7 +51,7 @@
       ? groups.filter((g) => g.rows.length || (!c.hideEmptyGroups && g.key !== '')).map((g) => ({ ...g, total: g.rows.length, rows: fold(g.rows) }))
       : null;
     const plain = folded ? [] : fold(rows);
-    const sections = folded ? takeGrouped(folded, (g) => g.rows, lazy.limit) : [{ group: null as (Group & { total?: number }) | null, items: plain.slice(0, lazy.limit) }];
+    const sections = folded ? takeGrouped(folded, (g) => g.rows, rowCap) : [{ group: null as (Group & { total?: number }) | null, items: plain.slice(0, rowCap) }];
     const count = folded ? folded.reduce((n, g) => n + g.rows.length, 0) : plain.length;
     return { sections, depth, kids, count };
   });
@@ -114,6 +128,7 @@
         </div>
       {:else}
         {@const k = kids.get(row.id) ?? 0}
+        {@const rowColor = rowConditionalColor(dbId, row, c.conditionalColors)}
         <div class="line-wrap" style:--indent="{d * 22}px">
           {#if k}
             <button
@@ -125,18 +140,44 @@
               data-tip={t('dbViews.list.subItems', { count: k })}><Icon name="chevron-right" size={12} stroke={2.4} /></button
             >
           {/if}
-        <button class="line" class:nested onclick={() => store.open(row.id)} oncontextmenu={(e) => menu(e, row)}>
-          <span class="lead">{#if page?.icon}<PageIcon icon={page.icon} />{:else}<Icon name="page" size={15} />{/if}</span>
-          <span class="title" class:untitled={!page?.title}>{page?.title || t('common.untitled')}</span>
+        <div
+          class="line"
+          class:nested
+          data-row-color={rowColor || undefined}
+          role="row"
+          tabindex="0"
+          onkeydown={(e) => { if (e.key === 'Enter') openRowPage(row.id, view); }}
+          oncontextmenu={(e) => menu(e, row)}
+        >
+          {#if showLineTitle}
+            <button type="button" class="lead row-open-ico" onclick={() => openRowPage(row.id, view)}>{#if page?.icon}<PageIcon icon={page.icon} />{:else}<Icon name="page" size={15} />{/if}</button>
+            <button type="button" class="title row-open" class:untitled={!page?.title} onclick={() => openRowPage(row.id, view)}>{page?.title || t('common.untitled')}</button>
+          {/if}
           <span class="allProps">
-            {#each shownFor(row) as p (p.id)}<span class="prop" data-tip={p.name}><Value {dbId} {row} prop={p} compact /></span>{/each}
+            {#each shownFor(row) as p (p.id)}
+              {@const canEdit = !c.locked && p.type !== 'formula' && p.type !== 'rollup' && p.type !== 'created' && p.type !== 'edited' && p.type !== 'id'}
+              <button
+                type="button"
+                class="prop prop-btn"
+                data-tip={p.name}
+                onmousedown={(e) => e.stopPropagation()}
+                onclick={(e) => { e.stopPropagation(); if (canEdit) cellEdit = { row, prop: p, el: e.currentTarget as Element }; }}
+                oncontextmenu={(e) => { e.preventDefault(); e.stopPropagation(); propMenu = { prop: p, el: e.currentTarget as Element }; }}
+              ><Value {dbId} {row} prop={p} compact /></button>
+            {/each}
           </span>
-        </button>
+        </div>
         </div>
       {/if}
     {/each}
   {/each}
-  {#if sections.reduce((n, s) => n + s.items.length, 0) < total}<div class="more" {@attach lazy.more}></div>{/if}
+  {#if sections.reduce((n, s) => n + s.items.length, 0) < total}
+    {#if embedded && !c.loadLimit}
+      <button class="line add" onclick={() => (embCap += 30)}><span class="lead"><Icon name="chevron-down" size={14} /></span><span class="title">Load more ({total - sections.reduce((n, s) => n + s.items.length, 0)})</span></button>
+    {:else}
+      <div class="more" {@attach lazy.more}></div>
+    {/if}
+  {/if}
   <button class="line add" onclick={() => add()}><span class="lead"><Icon name="plus" size={15} /></span><span class="title">{t('common.actions.new')}</span></button>
 </div>
 
@@ -267,4 +308,27 @@
   .more {
     height: 1px;
   }
+  .row-open-ico {
+    cursor: pointer;
+  }
+  .row-open {
+    text-align: left;
+    cursor: pointer;
+  }
+  .prop-btn {
+    border-radius: var(--r-xs);
+    padding: 2px 4px;
+    cursor: pointer;
+    transition: background-color var(--dur-fast) var(--ease);
+  }
+  .prop-btn:hover {
+    background: var(--fill-2);
+  }
 </style>
+
+{#if cellEdit}
+  <CellEditor {dbId} row={cellEdit.row} prop={cellEdit.prop} anchor={cellEdit.el} onclose={() => (cellEdit = null)} />
+{/if}
+{#if propMenu}
+  <PropertyMenu {dbId} prop={propMenu.prop} {view} anchor={propMenu.el} onclose={() => (propMenu = null)} />
+{/if}

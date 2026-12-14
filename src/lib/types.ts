@@ -464,6 +464,15 @@ export interface SortRule {
   dir: 'asc' | 'desc';
 }
 
+export interface ConditionalColorRule {
+  id: string;
+  prop: string;
+  op: string;
+  value?: unknown;
+  color: string;
+  disabled?: boolean;
+}
+
 export interface ViewConfig {
   filters?: FilterRule[];
   /** Whether rows must match every filter or any of them. */
@@ -502,6 +511,14 @@ export interface ViewConfig {
   loadLimit?: number;
   /** Show database title above view. */
   showTitle?: boolean;
+  /** Table: show vertical borders between columns (default true). */
+  verticalLines?: boolean;
+  /** Default mode when opening a page from this view ('full' | 'side' | 'center'). */
+  openIn?: 'side' | 'center' | 'full';
+  /** Per-view property display order (property ids). */
+  order?: string[];
+  /** Conditional row/card color rules. */
+  conditionalColors?: ConditionalColorRule[];
   /** Lock view settings/edits. */
   locked?: boolean;
   /** Calendar and timeline: which date property places rows. */

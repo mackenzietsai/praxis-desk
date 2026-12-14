@@ -10,6 +10,7 @@
   import { colorVar } from '../colors';
   import { prefs } from '../prefs.svelte';
   import { store } from '../store.svelte';
+  import { openRowPage } from './open-row';
   import { t } from '../i18n';
   import { fmt } from '../i18n/format';
   import { addDaysIso } from './query';
@@ -48,7 +49,7 @@
   };
 
   const byDay = $derived.by(() => {
-    const map = new Map<string, { row: DbRow; time: string | null }[]>();
+    const map = new Map<string, { row: DbRow; time: string | null; isStart: boolean; isEnd: boolean; multi: boolean }[]>();
     if (!prop) return map;
     const from = days[0];
     const to = days[days.length - 1];
@@ -57,14 +58,15 @@
       if (!v) continue;
       const start = v.start.slice(0, 10);
       const end = (v.end ?? v.start).slice(0, 10);
+      const multi = end > start;
       const time = v.start.length > 10 ? v.start.slice(11, 16) : null;
       for (let d = start < from ? from : start; d <= end && d <= to; d = addDaysIso(d, 1)) {
         const list = map.get(d) ?? [];
-        list.push({ row, time: d === start ? time : null });
+        list.push({ row, time: d === start ? time : null, isStart: d === start, isEnd: d === end, multi });
         map.set(d, list);
       }
     }
-    for (const list of map.values()) list.sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
+    for (const list of map.values()) list.sort((a, b) => (a.multi === b.multi ? (a.time ?? '').localeCompare(b.time ?? '') : a.multi ? -1 : 1));
     return map;
   });
   const undated = $derived(prop ? rows.filter((r) => !databases.get(r, prop)).length : 0);
@@ -144,8 +146,12 @@
               {@const page = store.byId.get(item.row.id)}
               <button
                 class="item"
+                class:multi={item.multi}
+                class:span-mid={item.multi && !item.isStart && !item.isEnd}
+                class:span-start={item.multi && item.isStart}
+                class:span-end={item.multi && item.isEnd}
                 style:--tint={tint(item.row)}
-                draggable={editable}
+                draggable={editable && !view.config.locked}
                 ondragstart={(e) => {
                   drag = { id: item.row.id, from: day };
                   e.dataTransfer?.setData('text/plain', page?.title ?? '');
@@ -154,7 +160,7 @@
                   drag = null;
                   over = null;
                 }}
-                onclick={() => store.open(item.row.id)}
+                onclick={() => openRowPage(item.row.id, view)}
               >
                 {#if item.time}<span class="time">{timeFmt(item.time)}</span>{/if}
                 {#if page?.icon}<span><PageIcon icon={page.icon} /></span>{/if}
@@ -283,6 +289,24 @@
   }
   .item:hover {
     background: color-mix(in srgb, var(--tint, var(--c-gray)) 22%, var(--bg));
+  }
+  .item.span-start {
+    margin-right: -4px;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  .item.span-mid {
+    margin-left: -4px;
+    margin-right: -4px;
+    border-radius: 0;
+    box-shadow: none;
+    opacity: 0.88;
+  }
+  .item.span-end {
+    margin-left: -4px;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+    box-shadow: none;
   }
   .item .t {
     min-width: 0;

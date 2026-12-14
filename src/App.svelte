@@ -30,6 +30,7 @@
   import TabStrip, { type StripTab } from './lib/components/TabStrip.svelte';
   import PaneNav from './lib/components/PaneNav.svelte';
   import PageView from './lib/components/PageView.svelte';
+  import CenterPeekModal from './lib/components/CenterPeekModal.svelte';
   import SearchPalette from './lib/components/SearchPalette.svelte';
   import SettingsModal from './lib/components/SettingsModal.svelte';
   import ShortcutsHelp from './lib/components/ShortcutsHelp.svelte';
@@ -486,6 +487,7 @@
   function onContextMenu(e: MouseEvent) {
     const el = e.target as HTMLElement;
     if (el.closest('input, textarea, [contenteditable="true"], [contenteditable="plaintext-only"]')) return;
+    if (e.defaultPrevented) return;
     e.preventDefault();
   }
 </script>
@@ -653,6 +655,7 @@
 {#if ui.importNotes !== false && ImportNotesSheet}<ImportNotesSheet />{/if}
 {#if ui.newDatabase}<NewDatabaseSheet parentId={ui.newDatabase.parentId} onCreated={ui.newDatabase.onCreated} />{/if}
 {#if ui.customizeLayout}<CustomizeLayoutModal dbId={ui.customizeLayout} onclose={() => (ui.customizeLayout = null)} />{/if}
+{#if ui.centerPeek}<CenterPeekModal />{/if}
 {#if ui.formula}
   {@const f = ui.formula}
   {@const fp = databases.prop(f.dbId, f.propId)}

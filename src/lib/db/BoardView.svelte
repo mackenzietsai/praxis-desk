@@ -56,6 +56,8 @@
 
   let drag = $state<{ id: string; from: string } | null>(null);
   let over = $state<{ group: string; before: string | null } | null>(null);
+  let dragColKey = $state<string | null>(null);
+  let overColKey = $state<string | null>(null);
 
   function onCardOver(e: DragEvent, g: Group, row: DbRow) {
     if (!drag) return;
@@ -94,6 +96,7 @@
     const o = over;
     drag = null;
     over = null;
+    if (c.locked) { ui.toast('View is locked'); return; }
     if (!d || !o || !prop) return;
     const row = databases.rows[d.id];
     if (!row) return;
@@ -117,14 +120,32 @@
   // --------------------------------------------------------------- columns
 
   function hide(key: string) {
+    if (c.locked) { ui.toast('View is locked'); return; }
     databases.updateView(dbId, view.id, { collapsed: [...(c.collapsed ?? []), key] });
   }
 
   function show(key: string) {
+    if (c.locked) { ui.toast('View is locked'); return; }
     databases.updateView(dbId, view.id, { collapsed: (c.collapsed ?? []).filter((k) => k !== key) });
   }
 
+  function dropBoardCol(targetKey: string) {
+    const fromKey = dragColKey;
+    dragColKey = null;
+    overColKey = null;
+    if (c.locked) { ui.toast('View is locked'); return; }
+    if (!fromKey || fromKey === targetKey || !prop || !['select', 'status', 'multiSelect'].includes(prop.type)) return;
+    const opts = [...options(prop)];
+    const fi = opts.findIndex((o) => o.id === fromKey);
+    const ti = opts.findIndex((o) => o.id === targetKey);
+    if (fi < 0 || ti < 0) return;
+    const [moved] = opts.splice(fi, 1);
+    opts.splice(ti, 0, moved);
+    databases.updateProperty(dbId, prop.id, { config: { ...prop.config, options: opts } }, { immediate: true });
+  }
+
   async function addGroup() {
+    if (c.locked) { ui.toast('View is locked'); return; }
     if (!prop || !['select', 'status', 'multiSelect'].includes(prop.type)) return;
     const res = await ui.prompt({ title: t('dbViews.board.newColumn'), placeholder: t('common.name'), confirmLabel: t('common.actions.add') });
     if (!res) return;
@@ -132,9 +153,35 @@
   }
 
   function columnMenu(e: MouseEvent, g: Group) {
+    const canRename = g.key && prop && ['select', 'status', 'multiSelect'].includes(prop.type);
     ui.openMenuAt(e.currentTarget as Element, [
       { label: t('dbViews.board.newCardHere'), icon: 'plus', action: () => void add(g) },
+      ...(canRename
+        ? [
+            {
+              label: 'Rename group',
+              icon: 'pencil',
+              action: async () => {
+                if (c.locked) { ui.toast('View is locked'); return; }
+                const res = await ui.prompt({ title: 'Rename group', value: g.label, placeholder: t('common.name'), confirmLabel: t('common.actions.save') });
+                if (!res?.value.trim()) return;
+                const next = options(prop!).map((o) => (o.id === g.key ? { ...o, name: res.value.trim() } : o));
+                databases.updateProperty(dbId, prop!.id, { config: { ...prop!.config, options: next } }, { immediate: true });
+              },
+            },
+          ]
+        : []),
       { label: t('dbViews.board.hideColumn'), icon: 'eye-off', action: () => hide(g.key) },
+      {
+        label: c.hideEmptyGroups ? 'Show empty columns' : 'Hide empty columns',
+        icon: 'eye',
+        action: () => {
+          if (c.locked) { ui.toast('View is locked'); return; }
+          databases.updateView(dbId, view.id, { hideEmptyGroups: !c.hideEmptyGroups });
+        },
+      },
+      { separator: true },
+      { label: 'View settings', icon: 'sliders', action: onsettings },
     ]);
   }
 </script>
@@ -148,8 +195,29 @@
   <div class="board" role="list">
     {#each columns as g (g.key)}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="column" class:over={over?.group === g.key && drag?.from !== g.key} style:width="{width}px" ondragover={(e) => onColumnOver(e, g)} ondrop={drop}>
-        <div class="col-head">
+      <div
+        class="column"
+        class:over={(over?.group === g.key && drag?.from !== g.key) || (overColKey === g.key && dragColKey !== g.key)}
+        style:width="{width}px"
+        ondragover={(e) => {
+          if (dragColKey) { e.preventDefault(); overColKey = g.key; return; }
+          onColumnOver(e, g);
+        }}
+        ondrop={(e) => {
+          if (dragColKey) { e.preventDefault(); dropBoardCol(g.key); return; }
+          drop(e);
+        }}
+      >
+        <div
+          class="col-head"
+          draggable={!c.locked && !!g.key && ['select', 'status', 'multiSelect'].includes(prop.type)}
+          ondragstart={(e) => {
+            if (c.locked || !g.key) return;
+            dragColKey = g.key;
+            e.dataTransfer?.setData('text/td-bcol', g.key);
+          }}
+          ondragend={() => { dragColKey = null; overColKey = null; }}
+        >
           {#if g.color}
             <span class="pill" class:status={prop.type === 'status'} style:--pill={g.color}><span>{g.label}</span></span>
           {:else}

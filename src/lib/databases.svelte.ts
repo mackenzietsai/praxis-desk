@@ -21,7 +21,7 @@ import { ui } from './ui.svelte';
 import { lineIcon } from './page-icon';
 import { t, tAll, type TextKey } from './i18n';
 import { byKey, keyBetween, keysBetween } from './db/order';
-import { FDate, FormulaError, isEmpty as emptyF, renameProperty, run, toText, type FValue, type Scope } from './db/formula';
+import { FDate, FRef, FormulaError, isEmpty as emptyF, renameProperty, run, toText, type FValue, type Scope } from './db/formula';
 import { calculate, filterRows, groupRows, searchRows, sortRows, type Ctx, type Group, type Plain } from './db/query';
 import {
   HAS_OPTIONS,
@@ -478,7 +478,7 @@ class Databases {
   async setCover(pageId: string, cover: string | null) {
     const row = this.rows[pageId];
     if (row) this.rows[pageId] = { ...row, cover };
-    await rpc('set_row_cover', { pageId, cover });
+    await api.setRowCover(pageId, cover);
   }
 
   #live(id: string): DbRow | undefined {
@@ -556,7 +556,7 @@ class Databases {
       case 'checkbox':
         return v === true;
       case 'date':
-        return v instanceof FDate ? { start: v.time ? stamp(v.ms) : isoDate(new Date(v.ms)) } : null;
+        return v instanceof FDate && Number.isFinite(v.ms) ? { start: v.time ? stamp(v.ms) : isoDate(new Date(v.ms)) } : null;
       default:
         return toText(v);
     }
@@ -650,14 +650,23 @@ class Databases {
   /** What a formula sees: every property of the row, by name. */
   scope(row: DbRow, now = Date.now()): Scope {
     const names = this.#names(row.dbId);
+    const read = (target: DbRow, q: Property): FValue => {
+      const v = this.fvalue(target, q);
+      if (v instanceof FormulaError) throw new FormulaError(t('database.formula.propertyProblem', { property: `{${q.name}}`, message: v.message }));
+      return v;
+    };
     return {
       now,
       prop: (name) => {
         const q = names.get(name) ?? names.get(name.trim().toLowerCase());
-        if (!q) return undefined;
-        const v = this.fvalue(row, q);
-        if (v instanceof FormulaError) throw new FormulaError(t('database.formula.propertyProblem', { property: `{${q.name}}`, message: v.message }));
-        return v;
+        return q ? read(row, q) : undefined;
+      },
+      // current.prop("Due") on a relation: the linked row's own cell, not a title.
+      lookupProp: (rowId, name) => {
+        const target = this.rows[rowId];
+        if (!target) return undefined;
+        const q = this.#names(target.dbId).get(name.trim().toLowerCase());
+        return q ? read(target, q) : undefined;
       },
     };
   }
@@ -676,7 +685,9 @@ class Databases {
       case 'files':
         return (v as string[]).map((id) => library.byId.get(id)?.name ?? fileLabel(id));
       case 'relation':
-        return (v as string[]).map((id) => this.title(id));
+        // id and title together: a formula's current.prop() reads the row,
+        // and text, sorting and filters still show what people read.
+        return (v as string[]).map((id) => new FRef(id, this.title(id)));
       case 'date': {
         const d = v as DateValue | null;
         if (!d) return null;

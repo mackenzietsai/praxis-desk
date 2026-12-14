@@ -47,6 +47,7 @@
 
   let backlinkIds = $state<string[]>([]);
   let showBacklinks = $state(false);
+  let backlinkQuery = $state('');
   $effect(() => {
     const target = page.id;
     let cancelled = false;
@@ -64,6 +65,11 @@
     backlinkIds
       .map((pid) => store.byId.get(pid))
       .filter((p): p is NonNullable<typeof p> => !!p && !p.deletedAt),
+  );
+  const filteredBacklinks = $derived(
+    backlinkQuery.trim()
+      ? backlinkPages.filter((b) => (b.title || '').toLowerCase().includes(backlinkQuery.trim().toLowerCase()))
+      : backlinkPages,
   );
   function pathOf(pid: string) {
     return store
@@ -176,19 +182,50 @@
     );
   }
 
+  function setCoverUrl(url: string | null) {
+    void store.update(page.id, { cover: url ?? '' }, { immediate: true });
+    if (databases.rows[page.id]) void databases.setCover(page.id, url);
+  }
+
+  const COVER_PRESETS = [
+    { label: 'Night Skyline', url: 'https://images.unsplash.com/photo-1519501025264-65ba15a82390?w=1600&q=80' },
+    { label: 'Dark Mountains', url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=1600&q=80' },
+    { label: 'Warm Sunset', url: 'https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?w=1600&q=80' },
+    { label: 'Minimal Architecture', url: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?w=1600&q=80' },
+  ];
+
   function pickCover(e: MouseEvent) {
-    ui.pickFile(
-      e.currentTarget as Element,
-      (files) => {
-        const img = files.find((f) => f.mime.startsWith('image/')) ?? files[0];
-        if (img) {
-          const url = fileUrl(img.stored);
-          void store.update(page.id, { cover: url }, { immediate: true });
-          if (databases.rows[page.id]) void databases.setCover(page.id, url);
-        }
+    const anchor = e.currentTarget as Element;
+    ui.openMenuAt(anchor, [
+      {
+        label: 'Upload image',
+        icon: 'upload',
+        action: () =>
+          ui.pickFile(
+            anchor,
+            (files) => {
+              const img = files.find((f) => f.mime.startsWith('image/')) ?? files[0];
+              if (img) setCoverUrl(fileUrl(img.stored));
+            },
+            { multiple: false },
+          ),
       },
-      { multiple: false },
-    );
+      {
+        label: 'Link (paste image URL)',
+        icon: 'link',
+        action: () => {
+          const url = window.prompt('Paste cover image URL:')?.trim();
+          if (url) setCoverUrl(url);
+        },
+      },
+      { separator: true },
+      { header: 'Gallery presets' },
+      ...COVER_PRESETS.map((c) => ({
+        label: c.label,
+        icon: 'image',
+        action: () => setCoverUrl(c.url),
+      })),
+    ]);
   }
 
   function startReposition(e: MouseEvent) {
@@ -256,7 +293,7 @@
     {#if meta?.icon}
       <button class="page-icon" onclick={pickIcon} data-tip={t('pages.head.changeIcon')}><PageIcon icon={meta.icon} /></button>
     {/if}
-    <div class="head-tools" class:always-show={empty || backlinkPages.length > 0}>
+    <div class="head-tools" class:always-show={empty}>
       {#if backlinkPages.length > 0}
         <div class="backlinks-wrap">
           <button class="tool backlink-btn" onclick={() => (showBacklinks = !showBacklinks)}>
@@ -266,7 +303,10 @@
           {#if showBacklinks}
             <div class="backlinks-pop popover">
               <div class="bl-head">Linked to this page</div>
-              {#each backlinkPages as bp (bp.id)}
+              {#if backlinkPages.length > 4}
+                <input class="pop-input small bl-search" bind:value={backlinkQuery} placeholder="Search backlinks..." aria-label="Search backlinks" />
+              {/if}
+              {#each filteredBacklinks as bp (bp.id)}
                 <button class="pop-item bl-row" onclick={() => { showBacklinks = false; store.open(bp.id); }}>
                   <Icon name="backlink" size={13} />
                   <span class="bl-ico">{#if bp.icon}<PageIcon icon={bp.icon} />{:else}<Icon name={store.defaultIcon(bp)} size={14} />{/if}</span>
@@ -532,6 +572,10 @@
     font-size: var(--fs-footnote);
     color: var(--text-3);
     font-weight: var(--fw-500);
+  }
+  .bl-search {
+    width: calc(100% - 8px);
+    margin: 0 4px 6px;
   }
   .bl-row {
     gap: 8px;

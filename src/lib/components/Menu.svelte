@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import Icon from './Icon.svelte';
+  import Self from './Menu.svelte';
   import { fadeOut, pop } from '../motion';
   import { ui, type MenuItem, type MenuState } from '../ui.svelte';
 
@@ -10,6 +11,8 @@
   // Positioned after the first render, once the menu's size is known.
   let pos = $state({ left: -9999, top: -9999, origin: 'top left' });
   let selected = $state(-1);
+  let subMenu = $state<MenuState | null>(null);
+  let subCloseTimer: ReturnType<typeof setTimeout> | null = null;
 
   type Action = Extract<MenuItem, { action: () => void }>;
   const actionable = $derived(
@@ -35,13 +38,33 @@
     });
 
     const onDown = (e: MouseEvent) => {
-      if (!el.contains(e.target as Node)) ui.closeMenu();
+      if (menu.isSubmenu) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[role="menu"]')) return;
+      if (!el.contains(target)) ui.closeMenu();
     };
     const onKey = (e: KeyboardEvent) => {
+      if (menu.isSubmenu) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopImmediatePropagation();
+        if (subMenu) {
+          subMenu = null;
+          return;
+        }
         ui.closeMenu();
+      } else if (e.key === 'ArrowRight' && selected >= 0) {
+        const it = menu.items[selected];
+        if (it && 'children' in it && it.children?.length) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          const btn = el.querySelectorAll<HTMLElement>('.item')[selected];
+          if (btn) openSubmenu(it.children, btn);
+        }
+      } else if (e.key === 'ArrowLeft' && subMenu) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        subMenu = null;
       } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -69,8 +92,34 @@
     };
   });
 
-  function run(item: Action) {
+  function openSubmenu(children: MenuItem[], anchorEl: HTMLElement) {
+    if (subCloseTimer) { clearTimeout(subCloseTimer); subCloseTimer = null; }
+    const rect = anchorEl.getBoundingClientRect();
+    const flipLeft = rect.right + 230 > window.innerWidth - 8;
+    subMenu = {
+      x: flipLeft ? rect.left - 4 : rect.right + 4,
+      y: rect.top - 4,
+      alignRight: flipLeft,
+      items: children,
+      isSubmenu: true,
+    };
+  }
+
+  function scheduleSubClose() {
+    if (subCloseTimer) clearTimeout(subCloseTimer);
+    subCloseTimer = setTimeout(() => { subMenu = null; }, 140);
+  }
+
+  function cancelSubClose() {
+    if (subCloseTimer) { clearTimeout(subCloseTimer); subCloseTimer = null; }
+  }
+
+  function run(item: Action, evEl?: HTMLElement) {
     if (item.disabled) return;
+    if (item.children?.length && evEl) {
+      openSubmenu(item.children, evEl);
+      return;
+    }
     ui.closeMenu();
     item.action();
   }
@@ -98,19 +147,34 @@
         class:selected={i === selected}
         disabled={item.disabled}
         role="menuitem"
+        aria-haspopup={item.children?.length ? 'menu' : undefined}
         onmousedown={(e) => e.preventDefault()}
-        onmousemove={() => (selected = i)}
-        onmouseleave={() => (selected = -1)}
-        onclick={() => run(item)}
+        onmousemove={(e) => {
+          selected = i;
+          if (item.children?.length) openSubmenu(item.children, e.currentTarget);
+          else if (subMenu) scheduleSubClose();
+        }}
+        onmouseleave={() => { selected = -1; if (subMenu) scheduleSubClose(); }}
+        onclick={(e) => run(item, e.currentTarget)}
       >
         {#if item.dot}<span class="icon"><span class="dot" style:--dot={item.dot}></span></span>{:else if item.icon}<span class="icon"><Icon name={item.icon} /></span>{/if}
         <span class="label">{item.label}</span>
         {#if item.hint}<span class="hint">{item.hint}</span>{/if}
-        {#if item.checked}<span class="check"><Icon name="check" size={14} stroke={2.4} /></span>{/if}
+        {#if item.checked}<span class="check"><Icon name="check" size={14} stroke={2.4} /></span>{:else if item.children?.length}<span class="sub-chev"><Icon name="chevron-right" size={13} /></span>{/if}
       </button>
     {/if}
   {/each}
 </div>
+
+{#if subMenu}
+  <div
+    role="presentation"
+    onmouseenter={cancelSubClose}
+    onmouseleave={scheduleSubClose}
+  >
+    <Self menu={subMenu} />
+  </div>
+{/if}
 
 <style>
   .menu {
@@ -175,9 +239,13 @@
     color: var(--text-3);
     font-variant-numeric: tabular-nums;
   }
-  .check {
+  .check,
+  .sub-chev {
     display: grid;
     color: var(--text);
+  }
+  .sub-chev {
+    color: var(--text-3);
   }
   .sep {
     height: 1px;

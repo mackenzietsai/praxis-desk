@@ -9,6 +9,14 @@
  * its own (Price * 2), and prop("Due date") works too. Empty values count as
  * 0 in arithmetic unless every input is empty (then the result is empty).
  *
+ * A list carries the Notion 2.0 side of the language. Any value takes methods
+ * (prop("Tasks").filter(…).map(…).sort().last()), and a method is the same
+ * function read from the left: x.first() runs first(x). filter(), map(), some()
+ * and find() bind `current` to each item in turn, and current.prop("Due") reads
+ * a linked row's own cell through scope.lookupProp(). let(name, value, body)
+ * and lets(k1, v1, …, body) bind names for the rest of the expression; a name
+ * they bind, and `current`, win over a property of the same name.
+ *
  * The language itself is English in every interface language, since it's
  * saved in people's formulas: function names, the words and/or/not/true/false,
  * units ("weeks"), date patterns ("MMM D") and what formatDate() and toText()
@@ -26,7 +34,19 @@ export class FDate {
   ) {}
 }
 
-export type FValue = number | string | boolean | FDate | FValue[] | null;
+/**
+ * A row a relation points at: its id, and the title people see for it. A list
+ * of these is what a relation property holds, so `current.prop("Due")` can read
+ * the linked row's own cells (scope.lookupProp) instead of guessing from a title.
+ */
+export class FRef {
+  constructor(
+    readonly id: string,
+    readonly label = '',
+  ) {}
+}
+
+export type FValue = number | string | boolean | FDate | FRef | FValue[] | null;
 
 export class FormulaError extends Error {
   constructor(
@@ -39,7 +59,7 @@ export class FormulaError extends Error {
 
 // --------------------------------------------------------------------- parsing
 
-type TokenKind = 'num' | 'str' | 'prop' | 'id' | 'op' | '(' | ')' | ',' | '?' | ':' | 'eof';
+type TokenKind = 'num' | 'str' | 'prop' | 'id' | 'op' | '(' | ')' | ',' | '?' | ':' | '.' | 'eof';
 interface Token {
   t: TokenKind;
   v: string;
@@ -50,6 +70,10 @@ export type Node =
   | { k: 'lit'; v: FValue; at: number }
   | { k: 'prop'; name: string; at: number }
   | { k: 'call'; name: string; args: Node[]; at: number }
+  /** `recv.name(args)`: a method call, read from the left (see callMethod()). */
+  | { k: 'method'; recv: Node; name: string; args: Node[]; at: number }
+  /** let(name, value, body) and lets(k1, v1, …, body): names bound for the body. */
+  | { k: 'let'; binds: { name: string; value: Node }[]; body: Node; at: number }
   | { k: 'un'; op: string; a: Node; at: number }
   | { k: 'bin'; op: string; a: Node; b: Node; at: number }
   | { k: 'if'; c: Node; a: Node; b: Node; at: number };
@@ -99,10 +123,17 @@ function tokenize(src: string): Token[] {
       continue;
     }
     if (c === '{') {
-      const end = src.indexOf('}', i + 1);
+      let end = src.indexOf('}', i + 1);
       if (end < 0) throw new FormulaError(t('dbAuto.formula.error.unclosedProperty', { brace: '}' }), at);
-      out.push({ t: 'prop', v: src.slice(i + 1, end).trim(), at });
+      let name = src.slice(i + 1, end).trim();
       i = end + 1;
+      // An import can leave a property as {{notion:block_property:…}}: one
+      // brace pair inside another, naming a property by a Notion id.
+      if (name.startsWith('{') && src[i] === '}') {
+        name = name.slice(1).trim();
+        i++;
+      }
+      out.push({ t: 'prop', v: name, at });
       continue;
     }
     ident.lastIndex = i;
@@ -118,7 +149,7 @@ function tokenize(src: string): Token[] {
       i += 2;
       continue;
     }
-    if ('(),?:'.includes(c)) {
+    if ('(),?:.'.includes(c)) {
       out.push({ t: c as TokenKind, v: c, at });
       i++;
       continue;
@@ -185,14 +216,77 @@ class Parser {
     return this.toks[this.i++];
   }
 
-  /** The next token must be `kind` (":" or ")"), which is also what the error names. */
-  expect(kind: ':' | ')') {
+  /** The next token must be `kind` (":", ")" or ","), which is also what the error names. */
+  expect(kind: ':' | ')' | ',') {
     const tok = this.next();
     if (tok.t !== kind)
       throw new FormulaError(
         tok.t === 'eof' ? t('dbAuto.formula.error.missingAtEnd', { char: kind }) : t('dbAuto.formula.error.expectedBefore', { char: kind, token: tok.v }),
         tok.at,
       );
+  }
+
+  /** The values inside `(a, b, c)`; called with "(" next. Empty for `()`. */
+  private args(): Node[] {
+    this.next();
+    const args: Node[] = [];
+    if (this.peek().t !== ')') {
+      for (;;) {
+        args.push(this.expr(0));
+        if (this.peek().t === ',') this.next();
+        else break;
+      }
+    }
+    this.expect(')');
+    return args;
+  }
+
+  /**
+   * What follows a value: `.name(args)` and `.<property>`, as many as are
+   * written. Everything a method reads from its left is the same function:
+   * list.first() is first(list), and current.prop("Due") reads the row current
+   * stands for.
+   */
+  private postfix(node: Node): Node {
+    for (;;) {
+      if (this.peek().t !== '.') return node;
+      const dot = this.next();
+      const name = this.next();
+      if (name.t === 'id') {
+        node = { k: 'method', recv: node, name: name.v, args: this.peek().t === '(' ? this.args() : [], at: dot.at };
+        continue;
+      }
+      if (name.t === 'prop') {
+        // current.{{notion:block_property:…}}: a property named by an id.
+        node = { k: 'method', recv: node, name: 'prop', args: [{ k: 'lit', v: name.v, at: name.at }], at: dot.at };
+        continue;
+      }
+      if (name.t === 'num') {
+        node = { k: 'method', recv: node, name: name.v, args: [], at: dot.at };
+        continue;
+      }
+      throw new FormulaError(t('dbAuto.formula.error.unexpected', { token: name.t === 'eof' ? '.' : name.v }), name.at);
+    }
+  }
+
+  /**
+   * let(name, value, body) and lets(k1, v1, k2, v2, …, body). A name is written
+   * bare, so it is read here rather than evaluated as a property.
+   */
+  private letForm(at: number): Node {
+    this.next();
+    const binds: { name: string; value: Node }[] = [];
+    while (this.peek().t === 'id' && this.toks[this.i + 1]?.t === ',') {
+      const name = this.next().v;
+      this.next();
+      binds.push({ name, value: this.expr(0) });
+      if (this.peek().t !== ',') break;
+      this.next();
+    }
+    if (!binds.length) throw new FormulaError(t('dbAuto.formula.error.endsTooSoon'), at);
+    const body = this.expr(0);
+    this.expect(')');
+    return { k: 'let', binds, body, at };
   }
 
   parse(): Node {
@@ -225,6 +319,10 @@ class Parser {
   }
 
   prefix(): Node {
+    return this.postfix(this.primary());
+  }
+
+  primary(): Node {
     const tok = this.next();
     switch (tok.t) {
       case 'num':
@@ -245,18 +343,11 @@ class Parser {
       case 'id': {
         const word = tok.v.toLowerCase();
         if (word === 'true' || word === 'false') return { k: 'lit', v: word === 'true', at: tok.at };
+        if (word === 'null') return { k: 'lit', v: null, at: tok.at };
         if (word === 'not' && this.peek().t !== '(') return { k: 'un', op: 'not', a: this.expr(3), at: tok.at };
+        if ((word === 'let' || word === 'lets') && this.peek().t === '(') return this.letForm(tok.at);
         if (this.peek().t === '(') {
-          this.next();
-          const args: Node[] = [];
-          if (this.peek().t !== ')') {
-            for (;;) {
-              args.push(this.expr(0));
-              if (this.peek().t === ',') this.next();
-              else break;
-            }
-          }
-          this.expect(')');
+          const args = this.args();
           if (word === 'prop') {
             const arg = args[0];
             if (args.length !== 1 || arg.k !== 'lit' || typeof arg.v !== 'string') {
@@ -299,26 +390,58 @@ export function parse(src: string): Node {
 }
 
 /** Property names a formula uses (to find loops and to rename). */
-export function references(node: Node, out = new Set<string>()): Set<string> {
+export function references(node: Node, out = new Set<string>(), bound = new Set<string>()): Set<string> {
   switch (node.k) {
     case 'prop':
-      out.add(node.name.toLowerCase());
+      // A name the formula binds itself (let/lets, `current`) isn't a property.
+      if (!bound.has(node.name.toLowerCase()) && node.name.toLowerCase() !== 'current') out.add(node.name.toLowerCase());
       break;
     case 'call':
-      node.args.forEach((a) => references(a, out));
+      node.args.forEach((a) => references(a, out, bound));
       break;
+    case 'method':
+      references(node.recv, out, bound);
+      node.args.forEach((a) => references(a, out, bound));
+      break;
+    case 'let': {
+      const inner = new Set(bound);
+      for (const b of node.binds) {
+        references(b.value, out, inner);
+        inner.add(b.name.toLowerCase());
+      }
+      references(node.body, out, inner);
+      break;
+    }
     case 'un':
-      references(node.a, out);
+      references(node.a, out, bound);
       break;
     case 'bin':
-      references(node.a, out);
-      references(node.b, out);
+      references(node.a, out, bound);
+      references(node.b, out, bound);
       break;
     case 'if':
-      references(node.c, out);
-      references(node.a, out);
-      references(node.b, out);
+      references(node.c, out, bound);
+      references(node.a, out, bound);
+      references(node.b, out, bound);
       break;
+  }
+  return out;
+}
+
+/** Names a formula binds itself: `current`, and every let()/lets() name. */
+function localNames(toks: Token[]): Set<string> {
+  const out = new Set(['current']);
+  for (let i = 0; i < toks.length; i++) {
+    const word = toks[i].t === 'id' ? toks[i].v.toLowerCase() : '';
+    if ((word !== 'let' && word !== 'lets') || toks[i + 1]?.t !== '(') continue;
+    let depth = 0;
+    for (let j = i + 1; j < toks.length; j++) {
+      const tok = toks[j];
+      if (tok.t === '(') depth++;
+      else if (tok.t === ')') {
+        if (--depth === 0) break;
+      } else if (depth === 1 && tok.t === 'id' && (toks[j - 1].t === '(' || toks[j - 1].t === ',')) out.add(tok.v.toLowerCase());
+    }
   }
   return out;
 }
@@ -332,11 +455,12 @@ export function renameProperty(src: string, from: string, to: string): string {
     return src;
   }
   const lower = from.toLowerCase();
+  const locals = localNames(toks);
   let out = '';
   let last = 0;
   for (let i = 0; i < toks.length; i++) {
     const tok = toks[i];
-    const bare = tok.t === 'id' && toks[i + 1]?.t !== '(' && !['and', 'or', 'not', 'true', 'false'].includes(tok.v.toLowerCase());
+    const bare = tok.t === 'id' && toks[i + 1]?.t !== '(' && !locals.has(tok.v.toLowerCase()) && !['and', 'or', 'not', 'true', 'false', 'null'].includes(tok.v.toLowerCase());
     if ((tok.t === 'prop' || bare) && tok.v.toLowerCase() === lower) {
       const end = tok.t === 'prop' ? src.indexOf('}', tok.at) + 1 : tok.at + tok.v.length;
       out += src.slice(last, tok.at) + `{${to}}`;
@@ -357,17 +481,42 @@ export interface Scope {
   prop(name: string): FValue | undefined;
   /** "Now", fixed for one render. */
   now: number;
+  /**
+   * Names the expression binds itself: `current`, and whatever let()/lets()
+   * bound, by lowercase name. They win over a property of the same name.
+   */
+  vars?: Record<string, FValue>;
+  /**
+   * A linked row's value by name: current.prop("Due") on a relation. Given the
+   * row's id, so the caller reads the row it points at, not the one on screen.
+   */
+  lookupProp?: (rowId: string, propName: string) => FValue | undefined;
 }
+
+/** The scope with one more name bound, for a let()/lets() name or a lambda's `current`. */
+export function bind(scope: Scope, name: string, value: FValue): Scope {
+  return { ...scope, vars: { ...scope.vars, [name.toLowerCase()]: value } };
+}
+
+/** A property a Notion import left unresolved ({{notion:block_property:…}}): no value to read. */
+const UNRESOLVED = /^\{?notion:/i;
 
 const isNum = (v: FValue): v is number => typeof v === 'number';
 
 export function isEmpty(v: FValue): boolean {
-  return v === null || v === '' || (Array.isArray(v) && v.length === 0) || (typeof v === 'number' && Number.isNaN(v));
+  return (
+    v === null ||
+    v === '' ||
+    (Array.isArray(v) && v.length === 0) ||
+    (typeof v === 'number' && Number.isNaN(v)) ||
+    // A date built from something that isn't one (NaN) stands for no moment.
+    (v instanceof FDate && !Number.isFinite(v.ms))
+  );
 }
 
 function truthy(v: FValue): boolean {
   if (Array.isArray(v)) return v.length > 0;
-  if (v instanceof FDate) return true;
+  if (v instanceof FDate || v instanceof FRef) return true;
   return !!v;
 }
 
@@ -398,6 +547,7 @@ function num(v: FValue, what: Need): number | null {
   if (v === null || v === '') return null;
   if (typeof v === 'number') return v;
   if (typeof v === 'boolean') return v ? 1 : 0;
+  if (v instanceof FRef) return num(v.label || v.id, what);
   if (typeof v === 'string') {
     const n = Number(v.replace(/,/g, ''));
     if (v.trim() && !Number.isNaN(n)) return n;
@@ -406,7 +556,7 @@ function num(v: FValue, what: Need): number | null {
   if (Array.isArray(v) && v.length === 1) return num(v[0], what);
   // What's left is text that isn't a number, or a list of none or several.
   const keys = NEEDS_NUMBER[what.endsWith('()') ? 'function' : (what as Op)];
-  throw new FormulaError(Array.isArray(v) ? t(keys.list, { fn: what }) : t(keys.text, { fn: what, text: clip(v) }));
+  throw new FormulaError(Array.isArray(v) ? t(keys.list, { fn: what }) : t(keys.text, { fn: what, text: clip(toText(v)) }));
 }
 
 /** A number without floating-point noise (0.1 + 0.2 shows as 0.3). */
@@ -420,6 +570,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 export function formatDateValue(d: FDate, pattern?: string): string {
+  if (!Number.isFinite(d.ms)) return '';
   const date = new Date(d.ms);
   const p = pattern ?? (d.time ? 'MMM D, YYYY h:mm A' : 'MMM D, YYYY');
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -473,6 +624,7 @@ export function toText(v: FValue): string {
   if (typeof v === 'number') return Number.isFinite(v) ? String(cleanNumber(v)) : v > 0 ? '∞' : v < 0 ? '-∞' : '';
   if (typeof v === 'boolean') return v ? 'true' : 'false';
   if (v instanceof FDate) return formatDateValue(v);
+  if (v instanceof FRef) return v.label || v.id;
   return v.map(toText).filter(Boolean).join(', ');
 }
 
@@ -493,6 +645,7 @@ const NEEDS_DATE: Record<'compare' | 'function', { list: Key; text: Key; boolean
 function date(v: FValue, what: 'compare' | `${string}()`): FDate | null {
   if (v === null || v === '') return null;
   if (v instanceof FDate) return v;
+  if (v instanceof FRef) return date(v.label || v.id, what);
   if (Array.isArray(v) && v.length === 1) return date(v[0], what);
   if (typeof v === 'string') {
     const d = parseDateText(v);
@@ -617,8 +770,24 @@ function startOfToday(now: number): FDate {
   return new FDate(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(), false);
 }
 
+/** The week of the year, 1 to 53, counted the way ISO 8601 does (weeks start Monday). */
+function weekOfYear(d: Date): number {
+  const x = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day = x.getUTCDay() || 7;
+  x.setUTCDate(x.getUTCDate() + 4 - day);
+  const yearStart = Date.UTC(x.getUTCFullYear(), 0, 1);
+  return Math.ceil(((x.getTime() - yearStart) / 86_400_000 + 1) / 7);
+}
+
 function equal(a: FValue, b: FValue): boolean {
   if (a instanceof FDate && b instanceof FDate) return a.ms === b.ms;
+  // A linked row matches its own id and the title people read.
+  if (a instanceof FRef || b instanceof FRef) {
+    if (a instanceof FRef && b instanceof FRef) return a.id === b.id;
+    const ref = (a instanceof FRef ? a : b) as FRef;
+    const other = a instanceof FRef ? b : a;
+    return other instanceof FDate ? false : equal(ref.label || ref.id, other);
+  }
   if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => equal(x, b[i]));
   if (isEmpty(a) && isEmpty(b)) return true;
   if (typeof a === 'string' && typeof b === 'string') return a.toLowerCase() === b.toLowerCase();
@@ -728,6 +897,7 @@ const ARGS = {
   list: { sig: 'dbAuto.formula.args.list', takes: 'dbAuto.formula.error.takes.list' },
   at: { sig: 'dbAuto.formula.args.at', takes: 'dbAuto.formula.error.takes.at' },
   join: { sig: 'dbAuto.formula.args.join', takes: 'dbAuto.formula.error.takes.join' },
+  lambda: { sig: 'dbAuto.formula.args.lambda', takes: 'dbAuto.formula.error.takes.lambda' },
 } satisfies Record<string, { sig: Key; takes: Key }>;
 type Args = keyof typeof ARGS;
 
@@ -811,6 +981,10 @@ export const FUNCTIONS: Record<string, FnDef> = Object.fromEntries(
       return Number.isNaN(n) ? null : n;
     }),
 
+    def('text', 'style', 'value', t('dbAuto.formula.doc.style'), 1, undefined, ([a]) => a),
+    def('text', 'includes', 'contains', t('dbAuto.formula.doc.includes'), 2, 2, ([a, b]) =>
+      Array.isArray(a) ? a.some((x) => equal(x, b)) : text(a).toLowerCase().includes(text(b).toLowerCase()),
+    ),
     def('text', 'concat', 'texts', t('dbAuto.formula.doc.concat'), 1, undefined, (args) => args.map(text).join('')),
     def('text', 'length', 'textOrList', t('dbAuto.formula.doc.length'), 1, 1, ([a]) => (Array.isArray(a) ? a.length : text(a).length)),
     def('text', 'lower', 'text', t('dbAuto.formula.doc.lower'), 1, 1, ([a]) => text(a).toLowerCase()),
@@ -829,6 +1003,15 @@ export const FUNCTIONS: Record<string, FnDef> = Object.fromEntries(
     def('text', 'format', 'value', t('dbAuto.formula.doc.format'), 1, 1, ([a]) => text(a)),
     def('text', 'repeat', 'repeat', 'repeat("★", {Rating})', 2, 2, ([a, b]) => text(a).repeat(Math.max(0, Math.min(1000, num(b, 'repeat()') ?? 0)))),
 
+    def('dates', 'week', 'date', t('dbAuto.formula.doc.week'), 1, 1, ([a]) => {
+      const d = date(a, 'week()');
+      return d ? weekOfYear(new Date(d.ms)) : null;
+    }),
+    def('dates', 'parseDate', 'text', t('dbAuto.formula.doc.parseDate'), 1, 1, ([a]) => date(a, 'parseDate()')),
+    def('dates', 'fromTimestamp', 'number', t('dbAuto.formula.doc.fromTimestamp'), 1, 1, ([a]) => {
+      const ms = num(a, 'fromTimestamp()');
+      return ms === null ? null : new FDate(ms, true);
+    }),
     def('dates', 'now', null, t('dbAuto.formula.doc.now'), 0, 0, (_a, s) => new FDate(s.now, true)),
     def('dates', 'today', null, t('dbAuto.formula.doc.today'), 0, 0, (_a, s) => startOfToday(s.now)),
     def('dates', 'date', 'text', t('dbAuto.formula.doc.date', { example: 'date("2026-10-14")' }), 1, 1, ([a]) => date(a, 'date()')),
@@ -878,6 +1061,22 @@ export const FUNCTIONS: Record<string, FnDef> = Object.fromEntries(
       return d ? new Date(d.ms).getMinutes() : null;
     }),
 
+    def('lists', 'filter', 'lambda', t('dbAuto.formula.doc.filter'), 2, 2, undefined, (args, s) => {
+      const items = list(evaluate(args[0], s));
+      return items.filter((item) => truthy(evaluate(args[1], bind(s, 'current', item))));
+    }),
+    def('lists', 'map', 'lambda', t('dbAuto.formula.doc.map'), 2, 2, undefined, (args, s) => {
+      const items = list(evaluate(args[0], s));
+      return items.map((item) => evaluate(args[1], bind(s, 'current', item)));
+    }),
+    def('lists', 'some', 'lambda', t('dbAuto.formula.doc.some'), 2, 2, undefined, (args, s) => {
+      const items = list(evaluate(args[0], s));
+      return items.some((item) => truthy(evaluate(args[1], bind(s, 'current', item))));
+    }),
+    def('lists', 'find', 'lambda', t('dbAuto.formula.doc.find'), 2, 2, undefined, (args, s) => {
+      const items = list(evaluate(args[0], s));
+      return items.find((item) => truthy(evaluate(args[1], bind(s, 'current', item)))) ?? null;
+    }),
     def('lists', 'count', 'list', t('dbAuto.formula.doc.count'), 1, 1, ([a]) => list(a).filter((x) => !isEmpty(x)).length),
     def('lists', 'first', 'list', t('dbAuto.formula.doc.first'), 1, 1, ([a]) => list(a)[0] ?? null),
     def('lists', 'last', 'list', t('dbAuto.formula.doc.last'), 1, 1, ([a]) => list(a).at(-1) ?? null),
@@ -886,7 +1085,12 @@ export const FUNCTIONS: Record<string, FnDef> = Object.fromEntries(
     def('lists', 'unique', 'list', t('dbAuto.formula.doc.unique'), 1, 1, ([a]) => list(a).filter((x, i, all) => all.findIndex((y) => equal(x, y)) === i)),
     def('lists', 'sort', 'list', t('dbAuto.formula.doc.sort'), 1, 1, ([a]) => {
       const order = fmt.collator({ numeric: true });
-      return [...list(a)].sort((x, y) => (typeof x === 'number' && typeof y === 'number' ? x - y : order.compare(text(x), text(y))));
+      return [...list(a)].sort((x, y) => {
+        if (x instanceof FDate && y instanceof FDate) return x.ms - y.ms;
+        if (typeof x === 'number' && typeof y === 'number') return x - y;
+        if (typeof x === 'boolean' && typeof y === 'boolean') return (x ? 1 : 0) - (y ? 1 : 0);
+        return order.compare(text(x), text(y));
+      });
     }),
   ].map((f) => [f.name.toLowerCase(), f]),
 );
@@ -896,10 +1100,30 @@ export function evaluate(node: Node, scope: Scope): FValue {
     case 'lit':
       return node.v;
     case 'prop': {
+      const key = node.name.toLowerCase();
+      // A name the expression binds (let/lets, current) comes first.
+      if (scope.vars && Object.hasOwn(scope.vars, key)) return scope.vars[key];
+      if (key === 'current') return null;
       const v = scope.prop(node.name);
-      if (v === undefined) throw new FormulaError(t('dbAuto.formula.error.noProperty', { name: node.name }), node.at);
+      if (v === undefined) {
+        // A property the import never resolved has no value to show, not an error.
+        if (UNRESOLVED.test(node.name)) return null;
+        throw new FormulaError(t('dbAuto.formula.error.noProperty', { name: node.name }), node.at);
+      }
       return v;
     }
+    case 'let': {
+      let inner = scope;
+      for (const b of node.binds) inner = bind(inner, b.name, evaluate(b.value, inner));
+      try {
+        return evaluate(node.body, inner);
+      } catch (e) {
+        if (e instanceof FormulaError && e.at < 0) throw new FormulaError(e.message, node.at);
+        throw e;
+      }
+    }
+    case 'method':
+      return callMethod(node, scope);
     case 'if':
       return truthy(evaluate(node.c, scope)) ? evaluate(node.a, scope) : evaluate(node.b, scope);
     case 'un': {
@@ -936,6 +1160,7 @@ export function evaluate(node: Node, scope: Scope): FValue {
     }
     case 'call': {
       const fn = FUNCTIONS[node.name];
+      if (!fn) throw new FormulaError(t('dbAuto.formula.error.noFunction', { fn: `${node.name}()` }), node.at);
       try {
         if (fn.lazy) return fn.lazy(node.args, scope);
         const v = fn.run!(
@@ -948,6 +1173,58 @@ export function evaluate(node: Node, scope: Scope): FValue {
         throw e;
       }
     }
+  }
+}
+
+/**
+ * `recv.name(args)`. Everything is the function of that name with the value on
+ * its left as the first value, so a method and a call say the same thing; prop()
+ * is the exception, reading a linked row's cell.
+ */
+function callMethod(node: { k: 'method'; recv: Node; name: string; args: Node[]; at: number }, scope: Scope): FValue {
+  const recv = evaluate(node.recv, scope);
+  try {
+    const word = node.name.toLowerCase();
+    if (word === 'prop') {
+      const arg = node.args[0];
+      const name = arg && arg.k === 'lit' && typeof arg.v === 'string' ? arg.v : toText(arg ? evaluate(arg, scope) : null);
+      return lookup(recv, name, scope);
+    }
+    const fn = FUNCTIONS[word];
+    if (!fn) throw new FormulaError(t('dbAuto.formula.error.noFunction', { fn: `${node.name}()` }), node.at);
+    const args: Node[] = [{ k: 'lit', v: recv, at: node.at }, ...node.args];
+    if (args.length < fn.min || (fn.max !== undefined && args.length > fn.max)) throw new FormulaError(t(fn.takes, { fn: `${fn.name}()` }), node.at);
+    const v = fn.lazy ? fn.lazy(args, scope) : fn.run!(args.map((a) => evaluate(a, scope)), scope);
+    return isNum(v) ? cleanNumber(v) : v;
+  } catch (e) {
+    if (e instanceof FormulaError && e.at < 0) throw new FormulaError(e.message, node.at);
+    throw e;
+  }
+}
+
+/** `value.prop("Name")`: a linked row's own cell, or the row the formula runs on. */
+function lookup(value: FValue, name: string, scope: Scope): FValue {
+  if (UNRESOLVED.test(name)) return null;
+  const rowId = value instanceof FRef ? value.id : typeof value === 'string' ? value : null;
+  if (rowId !== null && scope.lookupProp) {
+    const linked = scope.lookupProp(rowId, name);
+    if (linked !== undefined) return linked;
+  }
+  // No row behind it: current.prop() outside a lambda, or on the row itself.
+  if (value === null || value === scope.vars?.current) {
+    const own = scope.prop(name);
+    if (own !== undefined) return own;
+  }
+  return null;
+}
+
+/** The parse error, or null when the expression is well formed (for checking as people type). */
+export function parseError(src: string): FormulaError | null {
+  try {
+    parse(src);
+    return null;
+  } catch (e) {
+    return e instanceof FormulaError ? e : new FormulaError(String(e));
   }
 }
 

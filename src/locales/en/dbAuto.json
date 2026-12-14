@@ -70,7 +70,9 @@
       "at": "a list, a position",
       "@at": "what at() takes: a list, and the position of an item in it",
       "join": "a list, a separator",
-      "@join": "what join() takes: a list, and what to put between its items (like a comma)"
+      "@join": "what join() takes: a list, and what to put between its items (like a comma)",
+      "lambda": "a list, what to do with each item",
+      "@lambda": "what filter(), map(), some() and find() take: a list, and what to do with each item of it (the item is current)"
     },
     "doc": {
       "if": "Picks one of two values: {example}",
@@ -170,7 +172,25 @@
       "unique": "Without repeats",
       "@unique": "what unique() does: gives the list with each item once",
       "sort": "In order",
-      "@sort": "what sort() does: gives the list sorted"
+      "@sort": "what sort() does: gives the list sorted",
+      "filter": "The items the condition is true for",
+      "@filter": "what filter() does: keeps the items of a list where the condition holds (the item is current)",
+      "map": "Each item, turned into a value",
+      "@map": "what map() does: turns each item of a list into the value given (the item is current)",
+      "some": "True when the condition holds for an item",
+      "@some": "what some() does: true when the condition holds for at least one item of the list",
+      "find": "The first item the condition is true for",
+      "@find": "what find() does: gives the first item of a list where the condition holds, or nothing",
+      "style": "The value itself: style() only changes how it looks",
+      "@style": "what style() does: gives its value unchanged, so a colour or weight can be asked for without changing it",
+      "includes": "Whether it’s in there: {example}",
+      "@includes": "what includes() does (the same as contains()); {example} is a formula using it, kept as written",
+      "week": "The week of the year, 1 to 53",
+      "@week": "what week() does: the number of the week a date falls in",
+      "parseDate": "Text as a date: {example}",
+      "@parseDate": "what parseDate() does: reads a text as a date (the same as date()); {example} is a formula using it, kept as written",
+      "fromTimestamp": "The moment a timestamp stands for",
+      "@fromTimestamp": "what fromTimestamp() does: a date and time from a number of milliseconds since 1970"
     },
     "error": {
       "unknownChar": "“{char}” isn’t something formulas understand",
@@ -247,7 +267,9 @@
         "at": "{fn} takes a list, a position",
         "@at": "error when at() is given too few or too many values (see the note on “if”); {fn} is at()",
         "join": "{fn} takes a list, a separator",
-        "@join": "error when join() is given too few or too many values (see the note on “if”); {fn} is join()"
+        "@join": "error when join() is given too few or too many values (see the note on “if”); {fn} is join()",
+        "lambda": "{fn} takes a list, what to do with each item",
+        "@lambda": "error when filter(), map(), some() or find() is given too few or too many values (see the note on “if”); {fn} is the function's name"
       },
       "takesNothing": "{fn} takes ",
       "@takesNothing": "error when now() or today(), which take no values, are given one; {fn} is the function's name with () after it. The English ends early: write the whole sentence (“now() takes no values”)",

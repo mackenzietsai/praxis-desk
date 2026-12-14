@@ -194,6 +194,7 @@ export const api = {
   ) => invoke<{ page: PageMeta; database: DatabaseSchema; rows: CreatedRow[] }>('create_database', { parentId, title, icon, input }),
   updateDatabase: (id: string, description: string) => invoke<void>('update_database', { id, description }),
   savePageLayout: (id: string, pageLayout: PageLayoutConfig) => invoke<void>('save_page_layout', { id, pageLayout }),
+  setRowCover: (pageId: string, cover: string | null) => invoke<void>('set_row_cover', { pageId, cover }),
   getPagePath: (id: string) => invoke<string | null>('get_page_path', { id }),
   saveProperty: (dbId: string, property: Property) => invoke<void>('save_property', { dbId, property }),
   deleteProperty: (dbId: string, id: string) => invoke<void>('delete_property', { dbId, id }),

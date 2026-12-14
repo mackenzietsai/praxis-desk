@@ -8,11 +8,12 @@
   import { ALL_EMOJI, EMOJI_GROUPS, EMOJI_GROUP_LABELS, randomEmoji } from '../emoji';
   import { ICON_COLORS, PAGE_ICONS, PAGE_ICON_GROUPS, PAGE_ICON_GROUP_LABELS, NOTION_ICONS, lineIcon, parseIcon, type IconColor } from '../page-icon';
   import { colorVar, NOTION_PALETTE } from '../colors';
+  import { fileUrl } from '../api';
   import PageIcon from './PageIcon.svelte';
   import { ui, type IconPickerState } from '../ui.svelte';
   import Icon from './Icon.svelte';
   import { fadeOut, pop } from '../motion';
-  import { searchText, t, type MessageKey } from '../i18n';
+  import { searchText, t, type MessageKey, type TextKey } from '../i18n';
 
   let { picker }: { picker: IconPickerState } = $props();
 
@@ -30,7 +31,7 @@
   } as const satisfies Record<IconColor, MessageKey>;
 
   let el: HTMLDivElement;
-  let input: HTMLInputElement;
+  let input = $state<HTMLInputElement>();
   let query = $state('');
   // Positioned after the first render, once the picker's size is known.
   let pos = $state({ left: -9999, top: -9999 });
@@ -38,7 +39,8 @@
   // The picker opens on whatever the icon is now (line icons for a new one),
   // in its colour.
   const current = untrack(() => parseIcon(picker.current));
-  let tab = $state<'icons' | 'emoji'>(current?.kind === 'emoji' ? 'emoji' : 'icons');
+  let tab = $state<'icons' | 'emoji' | 'custom'>(current?.kind === 'emoji' ? 'emoji' : current?.kind === 'url' ? 'custom' : 'icons');
+  let customUrl = $state(current?.kind === 'url' ? current.url : '');
   let color = $state<string | null>(current?.kind === 'icon' ? current.color : lastColor);
 
   // Emoji and icons are found by English keywords for now, whatever the
@@ -69,7 +71,7 @@
   }
 
   onMount(() => {
-    input.focus();
+    input?.focus();
     void tick().then(() => {
       // Its laid-out size: the bounding box is still scaled down while it pops in.
       const r = { width: el.offsetWidth, height: el.offsetHeight };
@@ -108,8 +110,9 @@
 
 <div class="picker popover" bind:this={el} style:left="{pos.left}px" style:top="{pos.top}px" in:pop|global out:fadeOut|global>
   <div class="tabs" role="tablist">
-    <button role="tab" class:on={tab === 'icons'} aria-selected={tab === 'icons'} onclick={() => ((tab = 'icons'), input.focus())}>{t('onboarding.iconPicker.icons')}</button>
-    <button role="tab" class:on={tab === 'emoji'} aria-selected={tab === 'emoji'} onclick={() => ((tab = 'emoji'), input.focus())}>{t('onboarding.iconPicker.emoji')}</button>
+    <button role="tab" class:on={tab === 'icons'} aria-selected={tab === 'icons'} onclick={() => ((tab = 'icons'), input?.focus())}>{t('onboarding.iconPicker.icons')}</button>
+    <button role="tab" class:on={tab === 'emoji'} aria-selected={tab === 'emoji'} onclick={() => ((tab = 'emoji'), input?.focus())}>{t('onboarding.iconPicker.emoji')}</button>
+    <button role="tab" class:on={tab === 'custom'} aria-selected={tab === 'custom'} onclick={() => (tab = 'custom')}>Custom</button>
     <span class="grow"></span>
     <button class="text-btn" onclick={random}>{t('onboarding.iconPicker.random')}</button>
     {#if picker.onRemove}
@@ -122,22 +125,24 @@
       >
     {/if}
   </div>
-  <div class="bar">
-    <label class="field">
-      <Icon name="search" size={14} stroke={2} />
-      <input
-        bind:this={input}
-        bind:value={query}
-        placeholder={tab === 'icons' ? t('onboarding.iconPicker.searchIcons') : t('onboarding.iconPicker.searchEmoji')}
-        spellcheck="false"
-        onkeydown={(e) => {
-          if (e.key !== 'Enter') return;
-          if (tab === 'icons' && iconResults?.length) pickIcon(iconResults[0].name);
-          else if (tab === 'emoji' && results?.length) pick(results[0].emoji);
-        }}
-      />
-    </label>
-  </div>
+  {#if tab !== 'custom'}
+    <div class="bar">
+      <label class="field">
+        <Icon name="search" size={14} stroke={2} />
+        <input
+          bind:this={input}
+          bind:value={query}
+          placeholder={tab === 'icons' ? t('onboarding.iconPicker.searchIcons') : t('onboarding.iconPicker.searchEmoji')}
+          spellcheck="false"
+          onkeydown={(e) => {
+            if (e.key !== 'Enter') return;
+            if (tab === 'icons' && iconResults?.length) pickIcon(iconResults[0].name);
+            else if (tab === 'emoji' && results?.length) pick(results[0].emoji);
+          }}
+        />
+      </label>
+    </div>
+  {/if}
   {#if tab === 'icons'}
     <div class="colors" role="radiogroup" aria-label={t('onboarding.iconPicker.color')}>
       <button class="swatch plain" class:on={color === null} role="radio" aria-checked={color === null} aria-label={t('onboarding.iconPicker.noColor')} data-tip={t('onboarding.iconPicker.textColor')} onclick={() => (color = null)}></button>
@@ -152,11 +157,38 @@
     </div>
   {/if}
   <div class="grid-wrap">
-    {#if tab === 'icons'}
+    {#if tab === 'custom'}
+      <div class="custom-box">
+        <div class="custom-lbl">Upload an image or paste an icon URL</div>
+        <div class="custom-row">
+          <input
+            class="custom-in"
+            placeholder="https://... image link"
+            bind:value={customUrl}
+            onkeydown={(e) => e.key === 'Enter' && customUrl.trim() && pick(customUrl.trim())}
+          />
+          <button class="text-btn accent" disabled={!customUrl.trim()} onclick={() => customUrl.trim() && pick(customUrl.trim())}>Submit</button>
+        </div>
+        <button
+          class="upload-btn"
+          onclick={(e) =>
+            ui.pickFile(
+              e.currentTarget as Element,
+              (files) => {
+                const img = files.find((f) => f.mime.startsWith('image/')) ?? files[0];
+                if (img) pick(fileUrl(img.stored));
+              },
+              { multiple: false },
+            )}
+        >
+          <Icon name="upload" size={14} /> Upload an image...
+        </button>
+      </div>
+    {:else if tab === 'icons'}
       {#if iconResults}
         <div class="grid">
           {#each iconResults as i (i.name)}
-            <button class="em glyph" onclick={() => pickIcon(i.name)} aria-label={i.name.startsWith('notion:') ? i.label : t(i.label as MessageKey)}><PageIcon icon={lineIcon(i.name, color)} /></button>
+            <button class="em glyph" onclick={() => pickIcon(i.name)} aria-label={i.name.startsWith('notion:') ? i.label : t(i.label as TextKey)}><PageIcon icon={lineIcon(i.name, color)} /></button>
           {:else}
             <p class="none">{t('onboarding.iconPicker.noIcons')}</p>
           {/each}
@@ -350,5 +382,49 @@
     text-align: center;
     color: var(--text-3);
     font-size: var(--fs-ui);
+  }
+  .custom-box {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 6px;
+  }
+  .custom-lbl {
+    font-size: var(--fs-ui);
+    color: var(--text-3);
+  }
+  .custom-row {
+    display: flex;
+    gap: 6px;
+  }
+  .custom-in {
+    flex: 1;
+    min-width: 0;
+    height: var(--h-md);
+    padding: 0 10px;
+    border-radius: var(--r-sm);
+    background: var(--fill-2);
+    border: 1px solid var(--separator);
+    font-size: var(--fs-ui);
+    color: var(--text);
+  }
+  .text-btn.accent {
+    background: var(--accent);
+    color: #fff;
+  }
+  .upload-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 34px;
+    border-radius: var(--r-sm);
+    background: var(--fill);
+    font-size: var(--fs-ui);
+    color: var(--text-2);
+  }
+  .upload-btn:hover {
+    background: var(--fill-2);
+    color: var(--text);
   }
 </style>

@@ -17,10 +17,12 @@
   import PropertyMenu from './PropertyMenu.svelte';
   import { databases, type CellSet } from '../databases.svelte';
   import { colorVar } from '../colors';
+  import { split } from '../split.svelte';
   import { store } from '../store.svelte';
   import { ui } from '../ui.svelte';
+  import { openRowPage } from './open-row';
+  import { orderedViewProps, rowConditionalColor } from './conditional-color';
   import { Progressive } from '../progressive.svelte';
-  import { keyBetween } from './order';
   import { parse as parseCsv, stringify } from './csv';
   import { calcLabel, pinFirst, pinLast, type Group } from './query';
   import { CALC_LABELS, CALC_SHORT, EDITABLE, TYPES, TYPE_GROUPS, TYPE_GROUP_LABELS, calcsFor, checkboxText, typeInfo } from './schema';
@@ -53,7 +55,7 @@
   };
 
   const c = $derived(view.config);
-  const columns = $derived(databases.props(dbId).filter((p) => p.type === 'title' || !(c.hidden ?? []).includes(p.id)));
+  const columns = $derived(orderedViewProps(databases.props(dbId), c.order).filter((p) => !(c.hidden ?? []).includes(p.id)));
   const widthOf = (p: Property) => c.widths?.[p.id] ?? WIDTH[p.type] ?? 180;
   let resizing = $state<{ id: string; w: number } | null>(null);
   const width = (p: Property) => (resizing?.id === p.id ? resizing.w : widthOf(p));
@@ -135,7 +137,7 @@
 
   // ------------------------------------------------------- rows on screen
 
-  const lazy = new Progressive(80, 150);
+  const lazy = new Progressive(60, 100);
   const collapsed = $derived(new Set(c.collapsed ?? []));
 
   // Sub-items sit under their parent row (folded until opened).
@@ -180,14 +182,56 @@
       startEdit({ r, c: 0 });
     }
   }
-  const visible = $derived(flat.slice(0, lazy.limit));
-  const indexOf = $derived(new Map(visible.map((r, i) => [r.id, i])));
+  const limitedFlat = $derived(c.loadLimit && c.loadLimit > 0 ? flat.slice(0, c.loadLimit) : flat);
+  let embCap = $state(15);
+  const ROW_H = 35;
+  const virtualized = $derived(!embedded && !shownGroups && !c.wrap && limitedFlat.length > 90);
+  let winRange = $state<{ start: number; end: number }>({ start: 0, end: 72 });
+  const winStart = $derived(virtualized ? Math.min(winRange.start, Math.max(0, limitedFlat.length - 40)) : 0);
+  const winEnd = $derived(virtualized ? Math.min(limitedFlat.length, Math.max(winStart + 60, winRange.end)) : 0);
+  const visible = $derived(virtualized ? limitedFlat.slice(winStart, winEnd) : embedded && !c.loadLimit ? limitedFlat.slice(0, embCap) : limitedFlat.slice(0, lazy.limit));
+  const indexOf = $derived(new Map(visible.map((r, i) => [r.id, winStart + i])));
+
+  function findScrollHost(from: HTMLElement | null): HTMLElement | null {
+    let root = from;
+    while (root && !(/(auto|scroll)/.test(getComputedStyle(root).overflowY) && root.scrollHeight > root.clientHeight + 1)) root = root.parentElement;
+    return root;
+  }
 
   $effect(() => {
     void view.id;
     void c.filters;
     void c.sorts;
     lazy.reset();
+    embCap = 15;
+    winRange = { start: 0, end: 72 };
+  });
+
+  $effect(() => {
+    if (!virtualized || !body || !grid) return;
+    let raf = 0;
+    const host = findScrollHost(body);
+    const updateWindow = () => {
+      raf = 0;
+      if (!grid) return;
+      const hostTop = host ? host.getBoundingClientRect().top : 0;
+      const hostH = host ? host.clientHeight : window.innerHeight;
+      const scrolledPast = Math.max(0, hostTop - grid.getBoundingClientRect().top);
+      const firstIdx = Math.floor(scrolledPast / ROW_H);
+      const ns = Math.max(0, firstIdx - 14);
+      const ne = Math.min(limitedFlat.length, firstIdx + Math.ceil(hostH / ROW_H) + 22);
+      if (Math.abs(ns - winRange.start) >= 6 || Math.abs(ne - winRange.end) >= 6 || ne !== winRange.end && ne >= limitedFlat.length) {
+        winRange = { start: ns, end: ne };
+      }
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(updateWindow); };
+    const target: EventTarget = host ?? window;
+    target.addEventListener('scroll', onScroll, { passive: true });
+    updateWindow();
+    return () => {
+      target.removeEventListener('scroll', onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
   });
 
   // ------------------------------------------------------------ selection
@@ -297,8 +341,7 @@
     }
 
     // The table scrolls itself in a full-page view; otherwise the page does.
-    let root: HTMLElement | null = body;
-    while (root && !(/(auto|scroll)/.test(getComputedStyle(root).overflowY) && root.scrollHeight > root.clientHeight + 1)) root = root.parentElement;
+    const root = findScrollHost(body);
     if (root) {
       const rb = root.getBoundingClientRect();
       const top = rb.top + (headWrap?.getBoundingClientRect().height ?? 0);
@@ -312,11 +355,13 @@
   }
 
   async function select(p: Pos, extend = false) {
-    // A jump (Ctrl+↓) goes at most 500 rows past what's drawn: drawing a
-    // 50,000-row table to its end would freeze the window.
-    const r = Math.max(0, Math.min(flat.length - 1, p.r, lazy.limit + 500));
+    const r = Math.max(0, Math.min(limitedFlat.length - 1, p.r, virtualized ? limitedFlat.length - 1 : lazy.limit + 500));
     const col = Math.max(0, Math.min(columns.length - 1, p.c));
-    if (r >= lazy.limit) lazy.limit = r + 40;
+    if (virtualized && (r < winStart || r >= winEnd)) {
+      winRange = { start: Math.max(0, r - 14), end: Math.min(limitedFlat.length, r + 58) };
+    } else if (!virtualized && r >= lazy.limit) {
+      lazy.limit = r + 40;
+    }
     // Extending keeps the block's first corner where the selection was.
     if (!extend) anchor = null;
     else if (!anchor) anchor = sel;
@@ -357,7 +402,58 @@
     if (m) move(m);
   }
 
-  // Dragging across cells selects a block.
+  function openRowMenu(e: MouseEvent, row: DbRow, prop?: Property, cellEl?: Element) {
+    e.preventDefault();
+    e.stopPropagation();
+    const rowUrl = `${window.location.origin}/p/${row.id}`;
+    ui.openMenu({
+      x: e.clientX,
+      y: e.clientY,
+      items: [
+        { label: 'Open as page', icon: 'expand', action: () => store.open(row.id) },
+        { label: 'Open in side peek', icon: 'split', action: () => split.show(row.id) },
+        { label: 'Open in center peek', icon: 'maximize', action: () => (ui.centerPeek = row.id) },
+        {
+          label: 'Copy link to page',
+          icon: 'link',
+          action: () => {
+            void navigator.clipboard?.writeText(rowUrl).catch(() => {});
+            ui.toast('Link copied');
+          },
+        },
+        ...(prop
+          ? [
+              { separator: true as const },
+              ...(onfilter ? [{ label: `Filter by ${prop.name}`, icon: 'filter', action: () => onfilter(prop) }] : []),
+              ...(cellEl ? [{ label: `Property: ${prop.name}`, icon: 'sliders', action: () => (menuFor = { prop, anchor: cellEl }) }] : []),
+              ...(EDITABLE.has(prop.type)
+                ? [{ label: 'Clear cell', icon: 'x', action: () => databases.setOne(row, prop, prop.type === 'title' ? '' : null) }]
+                : []),
+            ]
+          : []),
+        { separator: true },
+        ...(sub ? [{ label: t('dbTable.row.addSubItem'), icon: 'corner-down-right', action: () => void addSub(row) }] : []),
+        { label: t('common.actions.duplicate'), icon: 'copy', action: () => void databases.duplicateRows([row.id]) },
+        { label: t('dbViews.list.saveAsTemplate'), icon: 'template', action: () => void databases.newTemplate(dbId, row) },
+        { separator: true },
+        { label: t('common.actions.delete'), icon: 'trash', danger: true, action: () => void databases.deleteRows([row.id]) },
+      ],
+    });
+  }
+
+  function onHeaderKey(e: KeyboardEvent, p: Property) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      menuFor = { prop: p, anchor: e.currentTarget as Element };
+    } else if (e.key === 'ArrowRight') {
+      const next = (e.currentTarget as HTMLElement).nextElementSibling as HTMLElement | null;
+      if (next?.classList.contains('th') && !next.classList.contains('add')) next.focus();
+    } else if (e.key === 'ArrowLeft') {
+      const prev = (e.currentTarget as HTMLElement).previousElementSibling as HTMLElement | null;
+      if (prev?.classList.contains('th')) prev.focus();
+    }
+  }
+
   let dragging = false;
 
   function onCellDown(e: MouseEvent, r: number, col: number) {
@@ -502,7 +598,7 @@
       move(e.shiftKey ? 'left' : 'right');
     } else if (k === 'Enter' && mod) {
       e.preventDefault();
-      if (flat[sel.r]) store.open(flat[sel.r].id);
+      if (flat[sel.r]) openRowPage(flat[sel.r].id, view);
     } else if (k === 'Enter' || k === 'F2') {
       e.preventDefault();
       startEdit(sel);
@@ -625,6 +721,7 @@
   let addAnchor = $state<Element | null>(null);
 
   async function addColumn(type: PropertyType) {
+    if (c.locked) { ui.toast('View is locked'); return; }
     addAnchor = null;
     const p = await databases.addProperty(dbId, type);
     if (!p) return;
@@ -638,6 +735,7 @@
   function startResize(e: PointerEvent, p: Property) {
     e.preventDefault();
     e.stopPropagation();
+    if (c.locked) { ui.toast('View is locked'); return; }
     const el = e.currentTarget as HTMLElement;
     el.setPointerCapture(e.pointerId);
     const x0 = e.clientX;
@@ -655,12 +753,13 @@
   }
 
   function resetWidth(p: Property) {
+    if (c.locked) { ui.toast('View is locked'); return; }
     const widths = { ...(c.widths ?? {}) };
     delete widths[p.id];
     databases.updateView(dbId, view.id, { widths });
   }
 
-  // Dragging a header moves the property (in every view).
+  // Dragging a header reorders columns in this view.
   let dragCol = $state<string | null>(null);
   let dropCol = $state<{ id: string; side: 'before' | 'after' } | null>(null);
 
@@ -677,11 +776,14 @@
     const target = dropCol;
     dragCol = null;
     dropCol = null;
+    if (c.locked) { ui.toast('View is locked'); return; }
     if (!id || !target) return;
-    const all = databases.props(dbId).filter((p) => p.id !== id);
-    const i = all.findIndex((p) => p.id === target.id);
+    const curOrder = orderedViewProps(databases.props(dbId), c.order).map((p) => p.id).filter((pid) => pid !== id);
+    const i = curOrder.indexOf(target.id);
+    if (i < 0) return;
     const at = target.side === 'before' ? i : i + 1;
-    databases.updateProperty(dbId, id, { sortKey: keyBetween(all[at - 1]?.sortKey ?? null, all[at]?.sortKey ?? null) }, { immediate: true });
+    curOrder.splice(at, 0, id);
+    databases.updateView(dbId, view.id, { order: curOrder });
   }
 
   // ------------------------------------------------------- dragging rows
@@ -766,12 +868,14 @@
 
 {#snippet rowEl(row: DbRow)}
   {@const r = indexOf.get(row.id) ?? -1}
+  {@const rowColor = rowConditionalColor(dbId, row, c.conditionalColors)}
   <div
     class="tr"
     class:picked={picked.has(row.id)}
     class:drop-before={dropRow?.id === row.id && dropRow.side === 'before'}
     class:drop-after={dropRow?.id === row.id && dropRow.side === 'after'}
     class:dragging={dragRow === row.id}
+    data-row-color={rowColor || undefined}
     style:grid-template-columns={template}
     role="row"
     tabindex="-1"
@@ -779,23 +883,24 @@
     ondrop={onRowDrop}
   >
     <div class="gutter" class:pinned={pinned.pinned.length > 0} style:left="0px">
-      {#if manual}
-        <span
-          class="handle"
-          draggable="true"
-          role="button"
-          tabindex="-1"
-          aria-label={t('dbTable.row.dragToMove')}
-          ondragstart={(e) => {
-            dragRow = row.id;
-            e.dataTransfer?.setData('text/plain', databases.title(row));
-          }}
-          ondragend={() => {
-            dragRow = null;
-            dropRow = null;
-          }}
-        ><Icon name="grip" size={14} /></span>
-      {/if}
+      <button
+        type="button"
+        class="handle"
+        draggable={manual}
+        tabindex="-1"
+        aria-label={t('dbTable.row.dragToMove')}
+        onclick={(e) => openRowMenu(e, row)}
+        oncontextmenu={(e) => openRowMenu(e, row)}
+        ondragstart={(e) => {
+          if (!manual) return;
+          dragRow = row.id;
+          e.dataTransfer?.setData('text/plain', databases.title(row));
+        }}
+        ondragend={() => {
+          dragRow = null;
+          dropRow = null;
+        }}
+      ><Icon name="grip" size={14} /></button>
       <button class="pick round" class:on={picked.has(row.id)} onmousedown={(e) => e.preventDefault()} onclick={() => togglePick(row.id)} aria-label={t('dbTable.row.select')} tabindex="-1"></button>
     </div>
     {#each columns as p, col (p.id)}
@@ -817,6 +922,7 @@
         onmousedown={(e) => onCellDown(e, r, col)}
         onmouseenter={() => onCellEnter(r, col)}
         ondblclick={() => startEdit({ r, c: col })}
+        oncontextmenu={(e) => openRowMenu(e, row, p, e.currentTarget as Element)}
       >
         {#if tree && p.type === 'title'}
           {@const kids = tree.kids.get(row.id) ?? 0}
@@ -847,7 +953,7 @@
                 <Icon name="corner-down-right" size={12} />
               </button>
             {/if}
-            <button class="open" tabindex="-1" onclick={() => store.open(row.id)} data-tip={t('dbTable.row.openAsPage')} data-tip-key={comboLabel('Mod+Enter')}>
+            <button class="open" tabindex="-1" onclick={() => openRowPage(row.id, view)} data-tip={t('dbTable.row.openAsPage')} data-tip-key={comboLabel('Mod+Enter')}>
               <Icon name="expand" size={12} /> {t('common.actions.open')}
             </button>
           </span>
@@ -858,7 +964,7 @@
   </div>
 {/snippet}
 
-<div class="table" class:wrap={c.wrap} class:frozen={pinned.pinned.length > 0} style:--table-w="{total}px">
+<div class="table" class:wrap={c.wrap} class:no-vlines={c.verticalLines === false} class:frozen={pinned.pinned.length > 0} style:--table-w="{total}px">
   {#if picked.size}
     <div class="bulk">
       <span class="count">{t('dbTable.selection.count', { count: picked.size })}</span>
@@ -895,8 +1001,9 @@
           style:left={pinnedSet.has(p.id) ? `${pinnedLeft.get(p.id) ?? 0}px` : null}
           data-prop={p.id}
           role="columnheader"
-          tabindex="-1"
-          draggable="true"
+          tabindex="0"
+          aria-haspopup="menu"
+          draggable={!c.locked}
           ondragstart={(e) => {
             dragCol = p.id;
             e.dataTransfer?.setData('text/plain', p.name);
@@ -908,6 +1015,8 @@
           ondragover={(e) => onColOver(e, p)}
           ondrop={onColDrop}
           onclick={(e) => (menuFor = { prop: p, anchor: e.currentTarget as Element })}
+          oncontextmenu={(e) => { e.preventDefault(); menuFor = { prop: p, anchor: e.currentTarget as Element }; }}
+          onkeydown={(e) => onHeaderKey(e, p)}
           data-tip={p.config.description || undefined}
         >
           <Icon name={typeInfo(p.type).icon} size={14} />
@@ -918,6 +1027,13 @@
           {#if lastPinned === p.id}
             <span class="pin-mark" data-tip={pinned.overflow ? t('dbTable.freeze.frozenOverflow') : t('dbTable.freeze.frozen')} aria-label={t('dbTable.freeze.frozen')}><Icon name="pin" size={11} /></span>
           {/if}
+          <button
+            type="button"
+            class="th-more"
+            onclick={(e) => { e.stopPropagation(); menuFor = { prop: p, anchor: e.currentTarget as Element }; }}
+            aria-label={t('common.actions.more')}
+            data-tip={t('common.actions.more')}
+          ><Icon name="more" size={14} /></button>
           <!-- svelte-ignore a11y_no_static_element_interactions -->
           <span class="resize" onpointerdown={(e) => startResize(e, p)} ondblclick={(e) => (e.stopPropagation(), resetWidth(p))} onclick={(e) => e.stopPropagation()}></span>
         </div>
@@ -966,9 +1082,17 @@
           {/if}
         {/each}
       {:else}
+        {#if virtualized && winStart > 0}<div class="v-space" style:height="{winStart * ROW_H}px" aria-hidden="true"></div>{/if}
         {#each visible as row (row.id)}{@render rowEl(row)}{/each}
+        {#if virtualized && winEnd < limitedFlat.length}<div class="v-space" style:height="{(limitedFlat.length - winEnd) * ROW_H}px" aria-hidden="true"></div>{/if}
       {/if}
-      {#if visible.length < flat.length}<div class="more" {@attach lazy.more}></div>{/if}
+      {#if !virtualized && visible.length < limitedFlat.length}
+        {#if embedded && !c.loadLimit}
+          <button class="add-row" onclick={() => (embCap += 30)}>Load more ({limitedFlat.length - visible.length})</button>
+        {:else}
+          <div class="more" {@attach lazy.more}></div>
+        {/if}
+      {/if}
 
       {#if !flat.length}
         <div class="empty-row">
@@ -1048,6 +1172,9 @@
     --edge-l: max(0px, calc(var(--edge, 48px) - 48px));
     --edge-r: var(--edge, 0px);
     position: relative;
+    width: 100%;
+    max-width: 100%;
+    overflow: hidden;
     font-size: var(--fs-body-ui);
   }
   :global(.embedded) .table {
@@ -1124,6 +1251,7 @@
     align-items: center;
     gap: 6px;
     height: 34px;
+    box-shadow: inset -1px 0 0 var(--separator);
     padding: 0 8px;
     font-size: var(--fs-ui);
     font-weight: var(--fw-500);
@@ -1154,6 +1282,26 @@
   }
   .th.drop-after {
     box-shadow: inset -2px 0 0 var(--accent);
+  }
+  .th-more {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    margin-left: auto;
+    border-radius: var(--r-xs);
+    color: var(--text-3);
+    opacity: 0;
+    transition: opacity var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
+  }
+  .th:hover .th-more,
+  .th-more:focus-visible {
+    opacity: 1;
+  }
+  .th-more:hover {
+    background: var(--fill-2);
+    color: var(--text);
   }
   .resize {
     position: absolute;
@@ -1277,6 +1425,10 @@
     overflow: hidden;
     cursor: default;
   }
+  .no-vlines .td:not(.sel),
+  .no-vlines .th {
+    box-shadow: none;
+  }
   .wrap .td {
     align-items: flex-start;
   }
@@ -1383,6 +1535,12 @@
     translate: 0 -50%;
     display: flex;
     gap: 4px;
+    opacity: 0;
+    transition: opacity var(--dur-fast) var(--ease);
+  }
+  .tr:hover .row-tools,
+  .tr:focus-within .row-tools {
+    opacity: 1;
   }
   .indent {
     flex: none;

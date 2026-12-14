@@ -55,7 +55,7 @@ export function parseIcon(value: string | null | undefined): ParsedIcon | null {
     }
     return { kind: 'url', url: `/notion-icons/${fn}` };
   }
-  if (value.startsWith('/notion-icons/')) return { kind: 'url', url: value };
+  if (/^(https?:\/\/|\/api\/files\/|\/notion-icons\/|data:image\/)/.test(value)) return { kind: 'url', url: value };
   if (!value.startsWith('icon:')) return { kind: 'emoji', text: value };
   const parts = value.split(':');
   if (parts[1] === 'notion' && parts[2]) {

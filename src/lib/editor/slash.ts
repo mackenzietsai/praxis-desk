@@ -97,6 +97,16 @@ const ITEMS: (MenuEntry & { group: SlashGroup })[] = [
     run: (e, r) => clear(e, r).setHeading({ level: 4 }).run(),
   },
   {
+    id: 'h5',
+    group: 'basic',
+    title: 'Heading 5',
+    description: 'Compact subsection heading',
+    label: 'H5',
+    hint: '#####',
+    keywords: 'heading 5 h5 title subheading 標題5 標題五',
+    run: (e, r) => clear(e, r).setHeading({ level: 5 }).run(),
+  },
+  {
     id: 'todo',
     group: 'basic',
     title: t('editor.blockType.taskList'),
@@ -441,6 +451,45 @@ const ITEMS: (MenuEntry & { group: SlashGroup })[] = [
       ui.newDatabase = {
         parentId: store.currentId,
         onCreated: (id) => {
+          if (!e.isDestroyed) e.chain().focus().insertContent([{ type: 'databaseBlock', attrs: { id } }, { type: 'paragraph' }]).run();
+        },
+      };
+    },
+  },
+  {
+    id: 'database-full',
+    group: 'database',
+    title: 'Database - Full page',
+    description: 'Create a full-page database as a subpage',
+    icon: 'database',
+    keywords: 'database full page fullpage table board gallery database 表單 資料庫',
+    run: (e, r) => {
+      clear(e, r).run();
+      ui.newDatabase = {
+        parentId: store.currentId,
+        onCreated: (id) => {
+          if (!e.isDestroyed) e.chain().focus().insertContent([{ type: 'pageLink', attrs: { id } }, { type: 'paragraph' }]).run();
+        },
+      };
+    },
+  },
+  {
+    id: 'form-database',
+    group: 'database',
+    title: 'Form',
+    description: 'Create a database with a Form view for submissions',
+    icon: 'list',
+    keywords: 'form survey questionnaire database intake 表單 問卷',
+    run: (e, r) => {
+      clear(e, r).run();
+      ui.newDatabase = {
+        parentId: store.currentId,
+        onCreated: async (id) => {
+          const views = databases.views(id);
+          if (views.length) {
+            await databases.changeViewType(id, views[0].id, 'form');
+            databases.renameView(id, views[0].id, 'Form');
+          }
           if (!e.isDestroyed) e.chain().focus().insertContent([{ type: 'databaseBlock', attrs: { id } }, { type: 'paragraph' }]).run();
         },
       };

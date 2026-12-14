@@ -4,11 +4,15 @@
   import { untrack } from 'svelte';
   import Icon from '../components/Icon.svelte';
   import Value from './Value.svelte';
+  import CellEditor from './CellEditor.svelte';
+  import PropertyMenu from './PropertyMenu.svelte';
   import { databases } from '../databases.svelte';
   import { fileUrl, normalizeFileUrl } from '../api';
   import { library } from '../library.svelte';
   import { store } from '../store.svelte';
   import { ui } from '../ui.svelte';
+  import { openRowPage } from './open-row';
+  import { orderedViewProps, rowConditionalColor } from './conditional-color';
   import { t } from '../i18n';
   import type { DbRow, DbView, Property } from '../types';
 
@@ -30,12 +34,17 @@
     ondone?: () => void;
   } = $props();
 
+  let cellEdit = $state<{ prop: Property; el: Element } | null>(null);
+  let propMenu = $state<{ prop: Property; el: Element } | null>(null);
+
   const page = $derived(store.byId.get(row.id));
+  const titleProp = $derived(databases.props(dbId).find((p) => p.type === 'title'));
+  const showCardTitle = $derived(!titleProp || !(view.config.hidden ?? []).includes(titleProp.id));
   const AUTO_SKIP = new Set(['title', 'created', 'edited', 'id', 'text']);
 
   /** What shows under the title: chosen properties, or the first few filled in. */
   const shown = $derived.by((): Property[] => {
-    const props = databases.props(dbId);
+    const props = orderedViewProps(databases.props(dbId), view.config.order);
     const chosen = view.config.shown;
     const filled = (p: Property) => {
       const v = databases.get(row, p);
@@ -44,6 +53,7 @@
     if (chosen) return props.filter((p) => chosen.includes(p.id) && p.type !== 'title' && (filled(p) || p.type === 'checkbox'));
     return props.filter((p) => !AUTO_SKIP.has(p.type) && filled(p)).slice(0, 4);
   });
+  const rowColor = $derived(rowConditionalColor(dbId, row, view.config.conditionalColors));
 
   const picture = $derived.by(() => {
     if (cover === 'none') return null;
@@ -93,7 +103,7 @@
         if (!img) return;
         if (covProp && covProp.type === 'files') {
           const prev = (databases.get(row, covProp) as string[]) ?? [];
-          void databases.setCell(row.id, covProp.id, [img.id, ...prev.filter((x) => x !== img.id)]);
+          databases.setOne(row, covProp, [img.id, ...prev.filter((x) => x !== img.id)]);
         } else {
           void databases.setCover(row.id, fileUrl(img.stored));
         }
@@ -120,7 +130,7 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
-<div class="card" class:compact={view.config.cardLayout === 'compact'} role="button" tabindex="0" onclick={() => !isEditing && store.open(row.id)} onkeydown={(e) => e.key === 'Enter' && !isEditing && store.open(row.id)} oncontextmenu={menu}>
+<div class="card" class:compact={view.config.cardLayout === 'compact'} data-row-color={rowColor || undefined} role="button" tabindex="0" onclick={() => !isEditing && openRowPage(row.id, view)} onkeydown={(e) => e.key === 'Enter' && !isEditing && openRowPage(row.id, view)} oncontextmenu={menu}>
   {#if picture}
     <div class="cover" class:fit={!!view.config.fitMedia}><img src={picture} alt="" loading="lazy" draggable="false" /></div>
   {/if}
@@ -139,7 +149,7 @@
         onblur={commit}
         aria-label={t('dbViews.titleField')}
       />
-    {:else}
+    {:else if showCardTitle}
       <div class="title">
         {#if page?.icon && view.config.showIcon !== false}<span class="emoji"><PageIcon icon={page.icon} /></span>{/if}
         <span class:untitled={!page?.title}>{page?.title || t('common.untitled')}</span>
@@ -148,9 +158,17 @@
     {#if shown.length}
       <div class="props-wrap">
         {#each shown as p (p.id)}
-          <div class="prop" data-tip={p.name}>
+          {@const canEdit = !view.config.locked && p.type !== 'formula' && p.type !== 'rollup' && p.type !== 'created' && p.type !== 'edited' && p.type !== 'id'}
+          <button
+            type="button"
+            class="prop prop-chip-btn"
+            data-tip={p.name}
+            onmousedown={(e) => e.stopPropagation()}
+            onclick={(e) => { e.stopPropagation(); if (canEdit) cellEdit = { prop: p, el: e.currentTarget as Element }; else propMenu = { prop: p, el: e.currentTarget as Element }; }}
+            oncontextmenu={(e) => { e.preventDefault(); e.stopPropagation(); propMenu = { prop: p, el: e.currentTarget as Element }; }}
+          >
             <Value {dbId} {row} prop={p} compact wrap={p.type === 'multiSelect' || p.type === 'tags'} />
-          </div>
+          </button>
         {/each}
       </div>
     {/if}
@@ -321,4 +339,21 @@
     background: var(--fill);
     color: var(--text);
   }
+  .prop-chip-btn {
+    text-align: left;
+    border-radius: var(--r-xs);
+    padding: 1px 3px;
+    margin: -1px -3px;
+    transition: background-color var(--dur-fast) var(--ease);
+  }
+  .prop-chip-btn:hover {
+    background: var(--fill);
+  }
 </style>
+
+{#if cellEdit}
+  <CellEditor {dbId} {row} prop={cellEdit.prop} anchor={cellEdit.el} onclose={() => (cellEdit = null)} />
+{/if}
+{#if propMenu}
+  <PropertyMenu {dbId} prop={propMenu.prop} {view} anchor={propMenu.el} onclose={() => (propMenu = null)} />
+{/if}

@@ -15,7 +15,7 @@
   import { tags } from '../tags.svelte';
   import { ui } from '../ui.svelte';
   import { t } from '../i18n';
-  import { FDate, FormulaError, formatDateValue as fDate } from './formula';
+  import { FDate, FRef, FormulaError, formatDateValue as fDate, toText } from './formula';
   import { formatDateValue, formatNumber, option } from './schema';
   import type { DateValue, DbRow, Property } from '../types';
 
@@ -207,10 +207,21 @@
   <span class="v-text">{fDate(computed)}</span>
 {:else if Array.isArray(computed)}
   <span class="pills" class:wrap>
-    {#each computed as item, i (i)}<span class="pill"><span>{item instanceof FDate ? fDate(item) : String(item)}</span></span>{/each}
+    {#each computed as item, i (i)}<span class="pill"><span>{item instanceof FDate ? fDate(item) : toText(item)}</span></span>{/each}
   </span>
+{:else if computed instanceof FRef}
+  <button
+    class="chip-link"
+    tabindex="-1"
+    onclick={(e) => {
+      e.stopPropagation();
+      store.open(computed.id);
+    }}
+  >
+    <Icon name="page" size={12} /><span>{toText(computed) || t('common.untitled')}</span>
+  </button>
 {:else if computed !== null && computed !== undefined}
-  <span class="v-text" class:wrap>{String(computed)}</span>
+  <span class="v-text" class:wrap>{toText(computed)}</span>
 {/if}
 
 <style>
