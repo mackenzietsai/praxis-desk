@@ -626,18 +626,26 @@
   .db-icon {
     display: grid;
     place-items: center;
-    width: 72px;
-    height: 72px;
-    margin: 0 0 12px -6px;
-    font-size: 54px;
+    width: 78px;
+    height: 78px;
+    margin: 0 0 12px -4px;
+    font-size: 68px;
     line-height: 1;
-    border-radius: var(--r-lg);
+    background: transparent;
+    border-radius: var(--r-md);
     transition: background-color var(--dur-fast) var(--ease);
   }
   .db-icon :global(.page-glyph) {
-    width: 0.86em;
-    height: 0.86em;
+    width: 1em;
+    height: 1em;
     stroke-width: 1.4;
+    vertical-align: 0;
+  }
+  .db-icon :global(.page-glyph.notion-glyph),
+  .db-icon :global(img.page-glyph) {
+    width: 78px;
+    height: 78px;
+    vertical-align: 0;
   }
   .db-icon:hover {
     background: var(--fill);

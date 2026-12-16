@@ -533,8 +533,11 @@
     padding-top: 0;
   }
   .head.has-cover.has-icon .page-icon {
-    margin-top: -40px;
-    background: var(--bg);
+    margin-top: -39px;
+    background: transparent;
+  }
+  .head.has-cover.has-icon .page-icon:hover {
+    background: var(--fill);
   }
   .head.has-icon {
     padding-top: 36px;
@@ -607,21 +610,28 @@
   .page-icon {
     display: grid;
     place-items: center;
-    width: 80px;
-    height: 80px;
-    margin: 0 0 10px -8px;
-    font-size: 60px;
+    width: 78px;
+    height: 78px;
+    margin: 0 0 10px -4px;
+    font-size: 70px;
     line-height: 1;
-    border-radius: var(--r-lg);
+    background: transparent;
+    border-radius: var(--r-md);
     transition:
       background-color var(--dur-fast) var(--ease),
       transform var(--dur) var(--ease-out);
   }
-  /* A line icon this big reads best a little smaller and finer than an emoji. */
   .page-icon :global(.page-glyph) {
-    width: 0.86em;
-    height: 0.86em;
+    width: 1em;
+    height: 1em;
     stroke-width: 1.4;
+    vertical-align: 0;
+  }
+  .page-icon :global(.page-glyph.notion-glyph),
+  .page-icon :global(img.page-glyph) {
+    width: 78px;
+    height: 78px;
+    vertical-align: 0;
   }
   .page-icon:hover {
     background: var(--fill);

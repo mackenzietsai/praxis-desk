@@ -105,7 +105,7 @@ export function renderIcon(el: HTMLElement, value: string | null | undefined) {
     return;
   }
   if (parsed.filled) {
-    el.innerHTML = `<svg class="page-glyph" viewBox="${parsed.viewBox ?? '0 0 20 20'}" fill="currentColor" aria-hidden="true">${parsed.def.svg}</svg>`;
+    el.innerHTML = `<svg class="page-glyph notion-glyph" viewBox="${parsed.viewBox ?? '0 0 20 20'}" fill="currentColor" aria-hidden="true">${parsed.def.svg}</svg>`;
   } else {
     el.innerHTML = `<svg class="page-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${parsed.def.svg}</svg>`;
   }

@@ -2105,6 +2105,11 @@ html.printing .prose > :is(ul, ol) > li {
   height: 1em;
   vertical-align: -0.125em;
 }
+.page-glyph.notion-glyph {
+  width: 1.24em;
+  height: 1.24em;
+  vertical-align: -0.22em;
+}
 .prose .callout-icon {
   flex: none;
   display: grid;
@@ -2684,11 +2689,11 @@ select.pop-input {
   }
 }
 img.page-glyph {
-  width: 1em;
-  height: 1em;
+  width: 1.24em;
+  height: 1.24em;
   object-fit: contain;
   display: inline-block;
-  vertical-align: -0.14em;
+  vertical-align: -0.22em;
 }
 
 /* On a Mac the window's buttons are macOS's own, over the top-left corner

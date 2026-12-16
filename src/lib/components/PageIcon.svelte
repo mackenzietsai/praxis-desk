@@ -18,6 +18,7 @@
     aria-hidden="true"
   />{:else if parsed?.kind === 'icon'}<svg
     class="page-glyph"
+    class:notion-glyph={parsed.filled}
     viewBox={parsed.viewBox ?? '0 0 24 24'}
     fill={parsed.filled ? 'currentColor' : 'none'}
     stroke={parsed.filled ? 'none' : 'currentColor'}
