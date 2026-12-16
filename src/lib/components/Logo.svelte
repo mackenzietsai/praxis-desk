@@ -1,21 +1,35 @@
 <script lang="ts">
   /**
-   * The app's mark in the current theme: a tile in the text colour with the
-   * hands cut from the background.
+   * The Praxis Desk brand mark, rendered with crisp multi-resolution PNG tiers.
    */
-  import { FRAME, HANDS } from '../logo-art';
-
   let { size = 20, class: klass = '' }: { size?: number; class?: string } = $props();
-  const uid = $props.id();
-  const clip = `logo-${uid}`;
+
+  const src = $derived(
+    size <= 32
+      ? '/images/praxis-logo-64.png'
+      : size <= 64
+        ? '/images/praxis-logo-128.png'
+        : size <= 128
+          ? '/images/praxis-logo-256.png'
+          : '/images/praxis-logo-512.png',
+  );
+  const srcset = $derived(
+    size <= 32
+      ? '/images/praxis-logo-64.png 2x, /images/praxis-logo-128.png 4x'
+      : size <= 64
+        ? '/images/praxis-logo-128.png 2x, /images/praxis-logo-256.png 4x'
+        : '/images/praxis-logo-256.png 2x, /images/praxis-logo-512.png 4x',
+  );
 </script>
 
-<svg class="logo {klass}" width={size} height={size} viewBox="0 0 1024 1024" aria-hidden="true">
-  <defs><clipPath id={clip}><rect x="64" y="64" width="896" height="896" rx="230" /></clipPath></defs>
-  <rect x="64" y="64" width="896" height="896" rx="230" fill="var(--logo-tile, var(--text))" />
-  <g clip-path="url(#{clip})">
-    <g transform={FRAME}>
-      <path d={HANDS} fill="var(--logo-hands, var(--bg))" />
-    </g>
-  </g>
-</svg>
+<img
+  class="logo {klass}"
+  {src}
+  {srcset}
+  width={size}
+  height={size}
+  alt=""
+  draggable="false"
+  aria-hidden="true"
+  style="border-radius: 22%; object-fit: cover; display: block; flex: none;"
+/>
