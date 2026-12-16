@@ -893,7 +893,7 @@ test.describe('the panel', () => {
     // Both documents open in the browser from here, and reading one ticks nothing.
     await sheet.getByRole('link', { name: 'Terms of Use' }).click();
     await sheet.getByRole('link', { name: 'Privacy Policy' }).click();
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __opened: string[] }).__opened)).toEqual(['https://thoughtdesk.org/terms', 'https://thoughtdesk.org/privacy']);
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __opened: string[] }).__opened)).toEqual(['https://praxisdesk.org/terms', 'https://praxisdesk.org/privacy']);
     await expect(sheet.getByRole('checkbox')).not.toBeChecked();
     // Leaving the sheet starts nothing.
     await sheet.getByRole('button', { name: 'Cancel' }).click();
@@ -920,7 +920,7 @@ test.describe('the panel', () => {
     await expect(settings.getByText('You keep Pro until Dec 24, 2026. Nothing more is charged.')).toBeVisible();
     await settings.getByRole('button', { name: 'Cancel Subscription' }).click();
     const sure = page.getByRole('alertdialog');
-    await expect(sure).toContainText('Cancel Thought Desk Pro?');
+    await expect(sure).toContainText('Cancel Praxis Desk Pro?');
     await expect(sure).toContainText('You keep Pro until Dec 24, 2026');
     await sure.getByRole('button', { name: 'Keep Pro' }).click();
     await expect(sure).toHaveCount(0);
@@ -1025,7 +1025,7 @@ test.describe('the panel', () => {
     await expect(meter).toHaveAttribute('aria-valuenow', '10');
     await expect(meter).toHaveAttribute('aria-valuemin', '0');
     await expect(meter).toHaveAttribute('aria-valuemax', '100');
-    await expect(settings.getByText('Thought Desk Pro')).toBeVisible();
+    await expect(settings.getByText('Praxis Desk Pro')).toBeVisible();
     await expect(settings.getByText('$9.99 a month', { exact: true })).toBeVisible();
     const text = await settings.innerText();
     for (const money of ['$0.10', '$3.00', '$0.50', '0.30']) expect(text).not.toContain(money);

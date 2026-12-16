@@ -186,21 +186,21 @@ fn failed(query: &str) -> bool {
 /// come forward by itself (Linux on Wayland, a browser someone is typing in):
 /// a click on a link is something the system does hand the front over for.
 /// The installers register the scheme (tauri.conf.json). The link is this
-/// fixed text: any website can open a thoughtdesk:// link, and all one does
-/// is show the window (main.rs), or, for `thoughtdesk://pro` alone, the sheet
+/// fixed text: any website can open a praxisdesk:// link, and all one does
+/// is show the window (main.rs), or, for `praxisdesk://pro` alone, the sheet
 /// about Pro too (link.rs).
-const OPEN_LINK: &str = "thoughtdesk://open";
+const OPEN_LINK: &str = "praxisdesk://open";
 
 /// The page the browser is left on. No scripts, and nothing from the request
 /// is written into it.
 fn page(ok: bool) -> String {
     let (title, text) = if ok {
-        ("You're signed in", "Thought Desk is ready. If you don't see its window, switch back to it. You can close this tab.")
+        ("You're signed in", "Praxis Desk is ready. If you don't see its window, switch back to it. You can close this tab.")
     } else {
-        ("Sign-in didn't finish", "Go back to Thought Desk and try again.")
+        ("Sign-in didn't finish", "Go back to Praxis Desk and try again.")
     };
     let body = format!(
-        "<!doctype html><html><head><meta charset=\"utf-8\"><title>{title} · Thought Desk</title>\
+        "<!doctype html><html><head><meta charset=\"utf-8\"><title>{title} · Praxis Desk</title>\
          <meta name=\"viewport\" content=\"width=device-width\"><style>\
          body{{margin:0;height:100vh;display:grid;place-items:center;font-family:system-ui,sans-serif;\
          background:#f5f5f7;color:#1d1d1f}}\
@@ -211,7 +211,7 @@ fn page(ok: bool) -> String {
          @media(prefers-color-scheme:dark){{body{{background:#1c1c1e;color:#f5f5f7}}\
          a{{background:#f5f5f7;color:#1c1c1e;outline-color:#f5f5f7}}}}\
          </style></head><body><main><h1>{title}</h1><p>{text}</p>\
-         <a href=\"{OPEN_LINK}\">Open Thought Desk</a></main></body></html>"
+         <a href=\"{OPEN_LINK}\">Open Praxis Desk</a></main></body></html>"
     );
     format!(
         "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{body}",
@@ -292,7 +292,7 @@ mod tests {
     }
 
     /// The button on the page, as the browser gets it.
-    const BUTTON: &str = "<a href=\"thoughtdesk://open\">Open Thought Desk</a>";
+    const BUTTON: &str = "<a href=\"praxisdesk://open\">Open Praxis Desk</a>";
 
     #[test]
     fn the_page_links_back_and_runs_nothing() {
@@ -311,7 +311,7 @@ mod tests {
         // Nothing the browser sent ends up in the page: every return gets one of the two.
         let listener = bind(0).unwrap();
         let (_, first) = hear(&listener, None, &format!("{PATH}?rotating_token_nonce=<b>one</b>"), None);
-        let (_, second) = hear(&listener, None, &format!("{PATH}?rotating_token_nonce=two&x=thoughtdesk://other"), None);
+        let (_, second) = hear(&listener, None, &format!("{PATH}?rotating_token_nonce=two&x=praxisdesk://other"), None);
         assert_eq!(first, second);
         assert_eq!(first, page(true));
     }
@@ -331,7 +331,7 @@ mod tests {
         found
     }
 
-    /// Any website can open a thoughtdesk:// link, so a link may only ever
+    /// Any website can open a praxisdesk:// link, so a link may only ever
     /// bring the window forward, or (link.rs, and only there) open the sheet
     /// about Pro. This fails when something else starts reading links: read
     /// the notes in main.rs and link.rs before changing what it checks.
@@ -343,8 +343,8 @@ mod tests {
         // The scheme the installers register is the page's, and the only one.
         let conf: serde_json::Value = serde_json::from_str(&read("tauri.conf.json")).unwrap();
         let schemes = &conf["plugins"]["deep-link"];
-        assert_eq!(schemes, &serde_json::json!({ "desktop": { "schemes": ["thoughtdesk"] } }));
-        assert_eq!(OPEN_LINK, "thoughtdesk://open");
+        assert_eq!(schemes, &serde_json::json!({ "desktop": { "schemes": ["praxisdesk"] } }));
+        assert_eq!(OPEN_LINK, "praxisdesk://open");
 
         // The interface may not ask what link opened the app, nor register others.
         for (path, text) in sources(&tauri.join("capabilities"), &[".json"]) {

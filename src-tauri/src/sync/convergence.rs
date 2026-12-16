@@ -860,7 +860,7 @@ fn a_copied_notes_folder_merges_instead_of_doubling() {
     let a = temp_db("a");
     let id = page(&a, "Shared");
     let b_dir = TempDir::new("td-sync-copy");
-    a.conn().execute("VACUUM INTO ?1", [b_dir.join("thoughtdesk.db").to_string_lossy().as_ref()]).unwrap();
+    a.conn().execute("VACUUM INTO ?1", [b_dir.join("praxisdesk.db").to_string_lossy().as_ref()]).unwrap();
     let b = Db::open(&b_dir).unwrap();
     std::thread::sleep(std::time::Duration::from_millis(5));
     b.update_page(&id, PagePatch { title: Some("Newer on the copy".into()), ..Default::default() }).unwrap();
@@ -981,7 +981,7 @@ fn writes_made_without_sync_are_noticed_by_the_audit() {
     exchange(&a, &b, &mut mail);
     // An older version of the app, or another tool: no triggers on its connection.
     {
-        let other = rusqlite::Connection::open(dir.join("thoughtdesk.db")).unwrap();
+        let other = rusqlite::Connection::open(dir.join("praxisdesk.db")).unwrap();
         other.execute("PRAGMA foreign_keys = ON", []).unwrap();
         other.execute("UPDATE pages SET title = 'Edited elsewhere' WHERE id = ?1", [&edited]).unwrap();
         other.execute("DELETE FROM pages WHERE id = ?1", [&removed]).unwrap();
@@ -1007,7 +1007,7 @@ fn a_body_written_without_sync_is_noticed_by_the_audit() {
     let listed = |db: &Db| db.sync_text_todo().unwrap().bodies.contains(&id);
     assert!(!listed(&db));
     {
-        let other = rusqlite::Connection::open(dir.join("thoughtdesk.db")).unwrap();
+        let other = rusqlite::Connection::open(dir.join("praxisdesk.db")).unwrap();
         other
             .execute("UPDATE page_content SET content = '{\"type\":\"doc\"}' WHERE rid = (SELECT rid FROM pages WHERE id = ?1)", [&id])
             .unwrap();

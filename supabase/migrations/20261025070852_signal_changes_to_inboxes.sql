@@ -2,7 +2,7 @@
 --
 -- The app heard about friend requests and invites through Realtime's
 -- postgres_changes, which checks each listener's sign-in. Realtime can't
--- check sign-ins from Clerk on a domain of its own (clerk.thoughtdesk.org,
+-- check sign-ins from Clerk on a domain of its own (clerk.praxisdesk.org,
 -- supabase/realtime#1791), so in production those updates never came and
 -- the app's minute-by-minute refresh did the work.
 --

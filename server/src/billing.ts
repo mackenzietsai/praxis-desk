@@ -45,7 +45,7 @@ export interface BillingEnv extends PlanEnv, AssistantEnv {
 export const TERMS_VERSION = '2026-12-01';
 const termsOf = (env: BillingEnv) => env.TERMS_VERSION || TERMS_VERSION;
 
-const RETURN_URL = 'https://thoughtdesk.org/pro/welcome';
+const RETURN_URL = 'https://praxisdesk.org/pro/welcome';
 /** The biggest notice read (Polar's are a few kilobytes). */
 const MAX_NOTICE = 256 * 1024;
 const ACCOUNT = /^[A-Za-z0-9_-]{1,128}$/;

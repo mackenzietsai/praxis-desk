@@ -101,7 +101,7 @@ export const api = {
   dataFolderCheck: (dir: string) => invoke<{ hasNotes: boolean; modified: number | null; cloud: string | null }>('data_folder_check', { dir }),
   /** Keeps notes in `dir` from the next start: a copy of these, or the notes it has. */
   dataFolderMove: (dir: string, openExisting: boolean) => invoke<void>('data_folder_move', { dir, openExisting }),
-  /** Keeps notes in Thought Desk's own folder again from the next start. */
+  /** Keeps notes in Praxis Desk's own folder again from the next start. */
   dataFolderReset: () => invoke<void>('data_folder_reset'),
   /** The backups of the database the app makes by itself, and how the last one went. */
   backupStatus: () => invoke<BackupStatus>('backup_status'),

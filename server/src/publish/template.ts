@@ -20,8 +20,8 @@ export interface Shown {
   image: string | null;
 }
 
-const HOME = 'https://thoughtdesk.org/';
-const REPORT = 'support@thoughtdesk.org';
+const HOME = 'https://praxisdesk.org/';
+const REPORT = 'support@praxisdesk.org';
 
 /**
  * What is the same on every page this address serves. `report`: the page's address, on a page
@@ -40,7 +40,7 @@ ${head}<link rel="stylesheet" href="/style.css?v=${STYLE_VERSION}">
 </head>
 <body${narrow ? ' class="narrow"' : ''}>
 ${main}
-<footer lang="en"><a href="${HOME}">Made with Thought Desk</a>${mail}</footer>
+<footer lang="en"><a href="${HOME}">Made with Praxis Desk</a>${mail}</footer>
 </body>
 </html>
 `;
@@ -52,7 +52,7 @@ export function pageHtml(p: Shown): string {
   const meta = [
     p.description ? `<meta name="description" content="${esc(p.description)}">` : '',
     `<meta property="og:type" content="article">`,
-    `<meta property="og:site_name" content="Thought Desk">`,
+    `<meta property="og:site_name" content="Praxis Desk">`,
     `<meta property="og:title" content="${esc(title)}">`,
     p.description ? `<meta property="og:description" content="${esc(p.description)}">` : '',
     `<meta property="og:url" content="${esc(p.url)}">`,

@@ -35,7 +35,7 @@ const MAX_ENTRY_BYTES: u64 = 250 << 20;
 /// All an export may unpack to.
 const MAX_TOTAL_BYTES: u64 = 8 << 30;
 /// Where exports are unpacked, under the system's temporary folder.
-const TEMP_DIR: &str = "thoughtdesk-import";
+const TEMP_DIR: &str = "praxisdesk-import";
 /// An unpacked export left behind this long ago (the app was closed mid-import) is cleared away.
 const STALE: Duration = Duration::from_secs(12 * 60 * 60);
 

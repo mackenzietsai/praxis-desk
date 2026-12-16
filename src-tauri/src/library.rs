@@ -251,7 +251,7 @@ impl Db {
         };
         let path = self.files_dir.join(stored);
         if !path.exists() {
-            return fail("The file is missing from the Thought Desk folder");
+            return fail("The file is missing from the Praxis Desk folder");
         }
         Ok((path, name))
     }
@@ -375,7 +375,7 @@ mod tests {
         std::fs::write(dir.join("files").join("def456.jpg"), b"jpg").unwrap();
         // A version-1 database with a page showing one of the images.
         {
-            let conn = rusqlite::Connection::open(dir.join("thoughtdesk.db")).unwrap();
+            let conn = rusqlite::Connection::open(dir.join("praxisdesk.db")).unwrap();
             conn.execute_batch(
                 r#"CREATE TABLE pages (
                      rid INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE,

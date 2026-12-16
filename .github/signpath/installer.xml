@@ -7,7 +7,7 @@
     <parameter name="version" required="true" />
   </parameters>
   <zip-file>
-    <pe-file path="Thought Desk_${version}_x64-setup.exe" product-name="Thought Desk" product-version="${version}">
+    <pe-file path="Praxis Desk_${version}_x64-setup.exe" product-name="Praxis Desk" product-version="${version}">
       <authenticode-sign />
     </pe-file>
   </zip-file>

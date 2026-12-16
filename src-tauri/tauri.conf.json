@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Thought Desk",
+  "productName": "Praxis Desk",
   "version": "0.10.2",
-  "identifier": "app.thoughtdesk.desktop",
+  "identifier": "app.praxisdesk.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Thought Desk",
+        "title": "Praxis Desk",
         "width": 1280,
         "height": 820,
         "minWidth": 720,
@@ -27,8 +27,8 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http://tdfile.localhost tdfile:; media-src 'self' blob: http://tdfile.localhost tdfile:; frame-src http://tdfile.localhost tdfile:; object-src 'none'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost http://tdfile.localhost tdfile: wss://relay.thoughtdesk.org https://relay.thoughtdesk.org https://nbzojbfkkpeisitbkwpg.supabase.co wss://nbzojbfkkpeisitbkwpg.supabase.co https://clerk.thoughtdesk.org",
-      "devCsp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http://tdfile.localhost tdfile:; media-src 'self' blob: http://tdfile.localhost tdfile:; frame-src http://tdfile.localhost tdfile:; object-src 'none'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost http://tdfile.localhost tdfile: wss://relay.thoughtdesk.org https://relay.thoughtdesk.org https://nbzojbfkkpeisitbkwpg.supabase.co wss://nbzojbfkkpeisitbkwpg.supabase.co https://clerk.thoughtdesk.org https://smiling-sunbird-3571.clerk.accounts.dev ws://localhost:8787 http://localhost:8787"
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http://tdfile.localhost tdfile:; media-src 'self' blob: http://tdfile.localhost tdfile:; frame-src http://tdfile.localhost tdfile:; object-src 'none'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost http://tdfile.localhost tdfile: wss://relay.praxisdesk.org https://relay.praxisdesk.org https://nbzojbfkkpeisitbkwpg.supabase.co wss://nbzojbfkkpeisitbkwpg.supabase.co https://clerk.praxisdesk.org",
+      "devCsp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http://tdfile.localhost tdfile:; media-src 'self' blob: http://tdfile.localhost tdfile:; frame-src http://tdfile.localhost tdfile:; object-src 'none'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost http://tdfile.localhost tdfile: wss://relay.praxisdesk.org https://relay.praxisdesk.org https://nbzojbfkkpeisitbkwpg.supabase.co wss://nbzojbfkkpeisitbkwpg.supabase.co https://clerk.praxisdesk.org https://smiling-sunbird-3571.clerk.accounts.dev ws://localhost:8787 http://localhost:8787"
     }
   },
   "bundle": {
@@ -51,11 +51,11 @@
   },
   "plugins": {
     "deep-link": {
-      "desktop": { "schemes": ["thoughtdesk"] }
+      "desktop": { "schemes": ["praxisdesk"] }
     },
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQ0MTUwQzM0MDIxNzgyQTgKUldTb2doY0NOQXdWUkQ5eURaZWdTUXhVdU55L1AzaFI0MnJuNkZQd2tGOWhQdTd4dXRSUjhQcCsK",
-      "endpoints": ["https://github.com/kusule1351-hue/thought-desk/releases/latest/download/latest.json"],
+      "endpoints": ["https://github.com/mackenzietsai/praxis-desk/releases/latest/download/latest.json"],
       "windows": { "installMode": "passive" }
     }
   }

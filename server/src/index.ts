@@ -122,7 +122,7 @@ export default {
     if (url.pathname.startsWith('/billing/')) return handleBilling(request, env, ctx);
     if (url.pathname === '/account') return handleAccount(request, env);
     if (url.pathname.startsWith('/clerk/')) return handleClerk(request, env);
-    if (url.pathname === '/') return new Response('Thought Desk live sessions', { headers: { 'content-type': 'text/plain' } });
+    if (url.pathname === '/') return new Response('Praxis Desk live sessions', { headers: { 'content-type': 'text/plain' } });
     const room = ROOM.exec(url.pathname)?.[1];
     if (!room) return new Response('Not found', { status: 404 });
     const token = tokenFrom(request.headers.get('Sec-WebSocket-Protocol'));

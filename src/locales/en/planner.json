@@ -200,7 +200,7 @@
     "goal": {
       "label": "Sponsor goal",
       "@label": "accessible name of the line under Home's greeting that shows how much of the sponsorship goal has been raised",
-      "title": "Thought Desk on your phone",
+      "title": "Praxis Desk on your phone",
       "@title": "on Home, under the greeting, before a progress bar: what sponsors' money goes toward (iPhone, iPad and Android versions, with sync)",
       "progress": "{raised} of {target}",
       "@progress": "on Home, after the sponsor progress bar: how much has been given so far; {raised} and {target} are amounts in US dollars, like $47 and $1,000",

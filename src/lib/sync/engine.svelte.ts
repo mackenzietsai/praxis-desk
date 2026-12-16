@@ -488,7 +488,7 @@ class Engine {
         try {
           await api.syncIngest(got.items, cursor);
         } catch (e) {
-          if (/update thought desk/i.test(String(e))) throw new NeedsUpdate();
+          if (/update praxis desk/i.test(String(e))) throw new NeedsUpdate();
           throw e;
         }
         after = this.#cursor = cursor;

@@ -92,7 +92,7 @@
       "syncing": "Sincronizando…",
       "offline": "Sin conexión, se pondrá al día",
       "clock": "El reloj de tu equipo no está en hora",
-      "update": "Actualiza Thought Desk para seguir sincronizando",
+      "update": "Actualiza Praxis Desk para seguir sincronizando",
       "full": "El almacenamiento de sincronización está lleno",
       "gone": "La copia sincronizada se eliminó. Tus notas aquí están a salvo. Desactiva y vuelve a activar la sincronización para empezar una nueva.",
       "error": "La sincronización tuvo un problema y lo intentará de nuevo",
@@ -111,13 +111,13 @@
     "deleteCopy": "Eliminar copia sincronizada",
     "deleteConfirm": {
       "title": "¿Eliminar la copia sincronizada?",
-      "message": "Esto borra de la nube todo lo que Thought Desk sincronizó y no se puede deshacer: no se podrá recuperar nada del servidor. Tus otros equipos dejarán de sincronizar. Las notas en tus equipos se quedan.",
+      "message": "Esto borra de la nube todo lo que Praxis Desk sincronizó y no se puede deshacer: no se podrá recuperar nada del servidor. Tus otros equipos dejarán de sincronizar. Las notas en tus equipos se quedan.",
       "confirm": "Eliminar copia sincronizada"
     },
     "errors": {
       "offline": "No se puede conectar con el servidor de sincronización. Revisa tu conexión e inténtalo de nuevo.",
       "clock": "El reloj de este equipo se desvía más de diez minutos. Corrige la hora e inténtalo de nuevo.",
-      "update": "Actualiza Thought Desk para usar la sincronización.",
+      "update": "Actualiza Praxis Desk para usar la sincronización.",
       "taken": "La sincronización se acaba de configurar en otro equipo. Escribe su clave de recuperación.",
       "generic": "No se pudo iniciar la sincronización. Inténtalo de nuevo en un momento.",
       "gone": "La copia sincronizada de este equipo ya se eliminó o se reemplazó, así que no se borró nada.",
@@ -134,7 +134,7 @@
       "delete": "Eliminar copia de seguridad",
       "deleteConfirm": {
         "title": "¿Eliminar la copia de seguridad?",
-        "message": "Esto elimina la copia de tus notas hecha antes de activar la sincronización. No se puede deshacer, y tus notas en Thought Desk no se tocan.",
+        "message": "Esto elimina la copia de tus notas hecha antes de activar la sincronización. No se puede deshacer, y tus notas en Praxis Desk no se tocan.",
         "confirm": "Eliminar copia de seguridad"
       }
     }
@@ -244,9 +244,9 @@
     "title": "Captura rápida",
     "@title": "Configuración → General: encabezado del grupo sobre Captura rápida, la pequeña ventana para anotar una nota o tarea (un nombre de función)",
     "anywhere": "Capturar desde cualquier lugar",
-    "anywhereHint": "{shortcut} abre Captura rápida incluso cuando Thought Desk está en segundo plano",
+    "anywhereHint": "{shortcut} abre Captura rápida incluso cuando Praxis Desk está en segundo plano",
     "@anywhereHint": "Configuración → Captura rápida; {shortcut} son las teclas que lo abren, como Ctrl+Shift+Espacio",
-    "anywhereHintNoShortcut": "Su atajo abre Captura rápida incluso cuando Thought Desk está en segundo plano"
+    "anywhereHintNoShortcut": "Su atajo abre Captura rápida incluso cuando Praxis Desk está en segundo plano"
   },
   "calendar": {
     "title": "Calendario",
@@ -326,26 +326,26 @@
     "change": "Cambiar…",
     "@change": "Configuración → Almacenamiento → Ubicación: botón que elige otra carpeta para guardar las notas",
     "missing": "Carpeta elegida no encontrada",
-    "missingHint": "{path} no estaba cuando empezó Thought Desk, así que estas son las notas de su propia carpeta. Conecta la unidad y reinicia, o sigue usando esta carpeta.",
+    "missingHint": "{path} no estaba cuando empezó Praxis Desk, así que estas son las notas de su propia carpeta. Conecta la unidad y reinicia, o sigue usando esta carpeta.",
     "@missingHint": "Configuración → Almacenamiento, cuando la carpeta elegida para las notas no se encuentra (una unidad desconectada); {path} es la ruta de esa carpeta",
     "useThisFolder": "Usar esta carpeta",
-    "ownFolder": "La propia carpeta de Thought Desk",
+    "ownFolder": "La propia carpeta de Praxis Desk",
     "useDefault": "Usar predeterminada",
     "cloud": "Esta carpeta está en {service}",
     "cloudHint": "No hay problema en una sola computadora. Nunca abras estas notas en dos computadoras a la vez, o la base de datos puede dañarse. Las copias de seguridad se guardan aparte, en esta computadora.",
     "backups": "Copias de seguridad",
     "backupLast": "Última copia: {date}",
-    "backupNone": "Aún no hay ninguna copia. La primera se hace un minuto después de abrir Thought Desk.",
+    "backupNone": "Aún no hay ninguna copia. La primera se hace un minuto después de abrir Praxis Desk.",
     "backupDamaged": "La base de datos no pasó su comprobación, así que no se hizo ninguna copia nueva. Las que tienes se conservan.",
-    "backupFailed": "No se pudo hacer la última copia. Thought Desk lo intenta de nuevo cada hora.",
+    "backupFailed": "No se pudo hacer la última copia. Praxis Desk lo intenta de nuevo cada hora.",
     "openBackups": "Abrir carpeta",
     "restore": "Restaurar…",
     "restoreThis": "Restaurar",
     "restoreFrom": "Restaurar la copia del {date}",
     "restoreConfirm": {
       "title": "¿Restaurar esta copia?",
-      "message": "Thought Desk se reinicia con tus notas como estaban el {date}. Las notas que tienes ahora se apartan en una carpeta “{replaced}” dentro de tu carpeta de notas, no se eliminan. Los archivos que has añadido se quedan como están.",
-      "messageSync": "Thought Desk se reinicia con tus notas como estaban el {date}. Las notas que tienes ahora se apartan en una carpeta “{replaced}” dentro de tu carpeta de notas, no se eliminan. Los archivos que has añadido se quedan como están. La sincronización está activada, así que los cambios que tu copia sincronizada ya tiene vuelven después.",
+      "message": "Praxis Desk se reinicia con tus notas como estaban el {date}. Las notas que tienes ahora se apartan en una carpeta “{replaced}” dentro de tu carpeta de notas, no se eliminan. Los archivos que has añadido se quedan como están.",
+      "messageSync": "Praxis Desk se reinicia con tus notas como estaban el {date}. Las notas que tienes ahora se apartan en una carpeta “{replaced}” dentro de tu carpeta de notas, no se eliminan. Los archivos que has añadido se quedan como están. La sincronización está activada, así que los cambios que tu copia sincronizada ya tiene vuelven después.",
       "confirm": "Restaurar copia"
     },
     "export": "Exportar todas las notas",
@@ -355,12 +355,12 @@
     "importHint": "Desde Obsidian, Notion o una carpeta de Markdown. Llegan dentro de una página nueva.",
     "importButton": "Importar…",
     "@exportButton": "Configuración → Almacenamiento: botón que exporta cada nota a una carpeta",
-    "noteBackups": "Todo se almacena en un archivo SQLite y una carpeta de archivos, en la carpeta de arriba. Más o menos una vez al día Thought Desk copia la base de datos a la carpeta de copias de seguridad, y conserva los últimos siete días y cuatro semanas anteriores. Los archivos que has añadido no están en las copias."
+    "noteBackups": "Todo se almacena en un archivo SQLite y una carpeta de archivos, en la carpeta de arriba. Más o menos una vez al día Praxis Desk copia la base de datos a la carpeta de copias de seguridad, y conserva los últimos siete días y cuatro semanas anteriores. Los archivos que has añadido no están en las copias."
   },
   "about": {
     "title": "Acerca de",
     "@title": "Configuración → General: encabezado del grupo con la versión de la aplicación, las actualizaciones y la pantalla de bienvenida",
-    "version": "Thought Desk {version}",
+    "version": "Praxis Desk {version}",
     "@version": "Configuración → General → Acerca de: el nombre y la versión de la aplicación; {version} es el número de versión, como 0.8.0",
     "updating": "Actualizando…",
     "@updating": "Configuración → General → Acerca de: se muestra mientras se descarga una actualización",

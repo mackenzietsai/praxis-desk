@@ -8,7 +8,7 @@ use std::path::Path;
 /// The copy of the notes made before sync first changes them. It's kept in the
 /// app's own folder on this computer, never in the notes folder, which may be
 /// on a cloud drive.
-pub const BACKUP: &str = "thoughtdesk-before-sync.db";
+pub const BACKUP: &str = "praxisdesk-before-sync.db";
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

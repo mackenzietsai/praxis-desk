@@ -211,7 +211,7 @@ test.describe('the plan’s limit', () => {
 
     await sheet(page).getByRole('button', { name: 'Upgrade to Pro' }).click();
     await expect(sheet(page)).toHaveCount(0);
-    await expect(page.getByRole('dialog', { name: 'Thought Desk Pro' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Praxis Desk Pro' })).toBeVisible();
     expect(relay.puts).toHaveLength(0);
   });
 
@@ -273,7 +273,7 @@ test.describe('the plan’s limit', () => {
     await expect(forms.getByRole('status')).toHaveText('The free plan includes 2 shared forms. Stop sharing one to share this form, or upgrade to Pro for up to 20.');
     await expect(forms.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0);
     await forms.getByRole('button', { name: 'Upgrade to Pro' }).click();
-    await expect(page.getByRole('dialog', { name: 'Thought Desk Pro' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Praxis Desk Pro' })).toBeVisible();
   });
 
   test('one form left: a quiet count', async ({ page }) => {
@@ -319,7 +319,7 @@ test.describe('share to web, through the real relay', () => {
     await expect(reader.locator('ul.tasks li.done')).toHaveText('Review chapters 1–3');
     // The page it mentions is named, not linked.
     await expect(reader.locator('.mention')).toHaveText('Getting started');
-    await expect(reader.locator('footer')).toContainText('Made with Thought Desk');
+    await expect(reader.locator('footer')).toContainText('Made with Praxis Desk');
 
     await sheet(page).getByRole('button', { name: 'Unpublish', exact: true }).click();
     await page.getByRole('alertdialog').or(page.getByRole('dialog', { name: 'Unpublish this page?' })).getByRole('button', { name: 'Unpublish' }).click();

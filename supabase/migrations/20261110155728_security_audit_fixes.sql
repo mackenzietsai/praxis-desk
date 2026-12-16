@@ -50,7 +50,7 @@ as $$
   select auth.jwt() ->> 'sub'
   where coalesce(auth.jwt() ->> 'sts', 'active') <> 'pending'
     and (
-      auth.jwt() ->> 'iss' = 'https://clerk.thoughtdesk.org'
+      auth.jwt() ->> 'iss' = 'https://clerk.praxisdesk.org'
       or (
         auth.jwt() ->> 'iss' = 'https://smiling-sunbird-3571.clerk.accounts.dev'
         and exists (select 1 from private.dev_accounts d where d.user_id = auth.jwt() ->> 'sub')

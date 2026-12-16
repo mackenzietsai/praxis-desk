@@ -9,7 +9,8 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 const FILE: &str = "location.json";
-const DB: &str = "thoughtdesk.db";
+const DB: &str = "praxisdesk.db";
+const LEGACY_DB: &str = "thoughtdesk.db";
 
 #[derive(Serialize, Deserialize)]
 struct Stored {
@@ -21,7 +22,7 @@ pub struct Location {
     pub dir: PathBuf,
     /// The app's own folder (where `location.json` lives).
     pub default_dir: PathBuf,
-    /// Set by THOUGHTDESK_DATA_DIR, which wins over any choice.
+    /// Set by PRAXISDESK_DATA_DIR, which wins over any choice.
     pub from_env: bool,
     /// Whether `dir` is one the user chose.
     pub chosen: bool,
@@ -64,7 +65,7 @@ pub fn remember(default_dir: &Path, dir: Option<&Path>) -> Result<()> {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FolderState {
-    /// It has a Thought Desk workspace already.
+    /// It has a Praxis Desk workspace already.
     pub has_notes: bool,
     /// When that workspace was last changed (ms).
     pub modified: Option<i64>,
@@ -96,19 +97,19 @@ pub fn cloud_drive(dir: &Path) -> Option<&'static str> {
 }
 
 pub fn inspect(dir: &Path) -> FolderState {
-    let modified = [DB, "thoughtdesk.db-wal"]
+    let modified = [DB, "praxisdesk.db-wal", LEGACY_DB, "thoughtdesk.db-wal"]
         .iter()
         .filter_map(|name| std::fs::metadata(dir.join(name)).ok()?.modified().ok())
         .max()
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|d| d.as_millis() as i64);
-    FolderState { has_notes: dir.join(DB).is_file(), modified, cloud: cloud_drive(dir) }
+    FolderState { has_notes: dir.join(DB).is_file() || dir.join(LEGACY_DB).is_file(), modified, cloud: cloud_drive(dir) }
 }
 
 /// Moves a workspace already in `dir` into a dated folder inside it, so a
 /// copy can take its place without anything being lost.
 fn set_aside(dir: &Path) -> Result<()> {
-    let names = [DB, "thoughtdesk.db-wal", "thoughtdesk.db-shm", "files"];
+    let names = [DB, "praxisdesk.db-wal", "praxisdesk.db-shm", LEGACY_DB, "thoughtdesk.db-wal", "thoughtdesk.db-shm", "files"];
     if !names.iter().any(|n| dir.join(n).exists()) {
         return Ok(());
     }
@@ -307,7 +308,7 @@ mod tests {
             (r"C:\Users\ana\OneDrive\Notes", "OneDrive"),
             (r"C:\Users\ana\OneDrive - Contoso\Notes", "OneDrive"),
             ("/Users/ana/Library/CloudStorage/OneDrive-Personal/Notes", "OneDrive"),
-            (r"D:\Dropbox\Thought Desk", "Dropbox"),
+            (r"D:\Dropbox\Praxis Desk", "Dropbox"),
             ("/Users/ana/Dropbox (Personal)/Notes", "Dropbox"),
             (r"C:\Users\ana\iCloudDrive\Notes", "iCloud Drive"),
             ("/Users/ana/Library/Mobile Documents/com~apple~CloudDocs/Notes", "iCloud Drive"),

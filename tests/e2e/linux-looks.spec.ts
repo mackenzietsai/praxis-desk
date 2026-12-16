@@ -6,8 +6,8 @@
 import { test, expect, open } from './fixtures';
 import type { Page } from '@playwright/test';
 
-const MARK = 'thoughtdesk.lookChanging';
-const PLAIN = 'thoughtdesk.plainLooks';
+const MARK = 'praxisdesk.lookChanging';
+const PLAIN = 'praxisdesk.plainLooks';
 
 const root = (page: Page, key: string) => page.evaluate((key) => document.documentElement.dataset[key], key);
 const stored = (page: Page, key: string) => page.evaluate((key) => localStorage.getItem(key), key);

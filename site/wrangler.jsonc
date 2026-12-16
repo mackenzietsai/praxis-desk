@@ -1,8 +1,8 @@
-// thoughtdesk.org (see README.md). `npm run dev` runs it on localhost:8790;
-// `npm run deploy` puts it on your Cloudflare account, at thoughtdesk.org.
+// praxisdesk.org (see README.md). `npm run dev` runs it on localhost:8790;
+// `npm run deploy` puts it on your Cloudflare account, at praxisdesk.org.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "thought-desk-site",
+  "name": "praxis-desk-site",
   "main": "src/index.ts",
   "compatibility_date": "2026-10-01",
   "assets": {
@@ -16,7 +16,7 @@
   // The domain is on the same Cloudflare account, so deploying sets up its
   // DNS and certificate.
   "routes": [
-    { "pattern": "thoughtdesk.org", "custom_domain": true },
-    { "pattern": "www.thoughtdesk.org", "custom_domain": true }
+    { "pattern": "praxisdesk.org", "custom_domain": true },
+    { "pattern": "www.praxisdesk.org", "custom_domain": true }
   ]
 }

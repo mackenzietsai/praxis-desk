@@ -1,10 +1,10 @@
 /**
  * Reads iCalendar (.ics) files: the class schedules and due dates schools
  * publish from Canvas, Google Calendar, Outlook and the like. Turns each
- * entry into an event or an assignment in Thought Desk's own shape, with
+ * entry into an event or an assignment in Praxis Desk's own shape, with
  * times converted to the local time zone.
  *
- * Repeats Thought Desk can't express (every other week, the 2nd Tuesday of
+ * Repeats Praxis Desk can't express (every other week, the 2nd Tuesday of
  * the month, yearly) come in as a single event and are counted as
  * `simplified`, so the import can say so.
  */
@@ -29,7 +29,7 @@ export interface IcsItem {
   repeat: Repeat;
   repeatUntil: string | null;
   exdates: string[];
-  /** Its repeat rule was more than Thought Desk can express. */
+  /** Its repeat rule was more than Praxis Desk can express. */
   simplified: boolean;
 }
 

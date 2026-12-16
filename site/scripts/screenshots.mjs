@@ -46,10 +46,10 @@ async function shoot(browser, theme) {
   // Seeds a new profile; after a reload, the stand-in's own saved state wins.
   await context.addInitScript(
     ({ pages, planner, prefs }) => {
-      if (localStorage.getItem('thoughtdesk.devmock.v2')) return;
-      localStorage.setItem('thoughtdesk.devmock.v2', JSON.stringify(pages));
-      localStorage.setItem('thoughtdesk.devmock.planner.v1', JSON.stringify(planner));
-      localStorage.setItem('thoughtdesk.prefs.v1', JSON.stringify(prefs));
+      if (localStorage.getItem('praxisdesk.devmock.v2')) return;
+      localStorage.setItem('praxisdesk.devmock.v2', JSON.stringify(pages));
+      localStorage.setItem('praxisdesk.devmock.planner.v1', JSON.stringify(planner));
+      localStorage.setItem('praxisdesk.prefs.v1', JSON.stringify(prefs));
     },
     { pages, planner, prefs: { theme, name: 'Maya', welcomed: true, calendarMode: 'week', sidebarHidden: { friends: true, tags: true } } },
   );
@@ -123,7 +123,7 @@ async function og(browser, notes) {
       .shot { position: absolute; left: 620px; top: 92px; width: 1000px; border-radius: 14px; box-shadow: 0 0 0 0.5px rgba(0,0,0,.14), 0 40px 90px -30px rgba(0,0,0,.3); }
     </style>
     <div class="text">
-      <div class="brand"><img src="data:image/svg+xml;base64,${icon.toString('base64')}">Thought Desk</div>
+      <div class="brand"><img src="data:image/svg+xml;base64,${icon.toString('base64')}">Praxis Desk</div>
       <h1>Write, plan and study in one quiet place.</h1>
       <p>A free notes app for Windows</p>
     </div>
@@ -204,10 +204,10 @@ async function shootSocrates(browser, theme) {
     ({ pages, planner, prefs }) => {
       window.__assistantBeta = true;
       window.__assistantUrl = location.origin + '/__ai';
-      if (localStorage.getItem('thoughtdesk.devmock.v2')) return;
-      localStorage.setItem('thoughtdesk.devmock.v2', JSON.stringify(pages));
-      localStorage.setItem('thoughtdesk.devmock.planner.v1', JSON.stringify(planner));
-      localStorage.setItem('thoughtdesk.prefs.v1', JSON.stringify(prefs));
+      if (localStorage.getItem('praxisdesk.devmock.v2')) return;
+      localStorage.setItem('praxisdesk.devmock.v2', JSON.stringify(pages));
+      localStorage.setItem('praxisdesk.devmock.planner.v1', JSON.stringify(planner));
+      localStorage.setItem('praxisdesk.prefs.v1', JSON.stringify(prefs));
     },
     { pages, planner, prefs: { theme, name: 'Maya', welcomed: true, calendarMode: 'week', sidebarHidden: { friends: true, tags: true, cowork: true }, assistantOn: true, assistantOpen: true, assistantWidth: 400 } },
   );

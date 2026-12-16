@@ -1,6 +1,6 @@
 /**
- * thoughtdesk.org. The pages are the files in public/; this Worker runs in
- * front of them to send www.thoughtdesk.org to thoughtdesk.org, to answer
+ * praxisdesk.org. The pages are the files in public/; this Worker runs in
+ * front of them to send www.praxisdesk.org to praxisdesk.org, to answer
  * /download (the latest release's installer for the visitor's system),
  * /download/<system> (a given one's), /install (the download page, with each
  * installer's file name, size and SHA-256 filled in from the latest release),
@@ -9,7 +9,7 @@
  * security headers to every page.
  */
 
-const REPO = 'kusule1351-hue/thought-desk';
+const REPO = 'mackenzietsai/praxis-desk';
 const RELEASES = `https://github.com/${REPO}/releases/latest`;
 
 interface Env {
@@ -68,11 +68,11 @@ const HEADERS: Record<string, string> = {
 async function latest(ctx: ExecutionContext, env: Env): Promise<Release | null> {
   // v3: each installer also has its file name and SHA-256, and the release its
   // page (v2 held the address and size alone, and would be served without them).
-  const key = new Request('https://thoughtdesk.org/api/release?v3');
+  const key = new Request('https://praxisdesk.org/api/release?v3');
   const cached = await caches.default.match(key);
   if (cached) return cached.json();
   const res = await fetch(env.RELEASES_API || `https://api.github.com/repos/${REPO}/releases/latest`, {
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'thoughtdesk.org' },
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'praxisdesk.org' },
     signal: AbortSignal.timeout(4000),
   });
   if (!res.ok) return null;
@@ -98,11 +98,11 @@ async function latest(ctx: ExecutionContext, env: Env): Promise<Release | null> 
 
 /** The repository's stars, asked of GitHub at most every 10 minutes too. */
 async function stars(ctx: ExecutionContext): Promise<number | null> {
-  const key = new Request('https://thoughtdesk.org/api/stars');
+  const key = new Request('https://praxisdesk.org/api/stars');
   const cached = await caches.default.match(key);
   if (cached) return ((await cached.json()) as { stars: number }).stars;
   const res = await fetch(`https://api.github.com/repos/${REPO}`, {
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'thoughtdesk.org' },
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'praxisdesk.org' },
   });
   if (!res.ok) return null;
   const count = ((await res.json()) as { stargazers_count: number }).stargazers_count;

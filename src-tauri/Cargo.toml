@@ -1,10 +1,10 @@
 [package]
-name = "thought-desk"
+name = "praxis-desk"
 version = "0.10.2"
-description = "Thought Desk - a fast, local-first notes workspace"
-authors = ["Kusule"]
+description = "Praxis Desk - a fast, local-first notes workspace"
+authors = ["Kusule", "Mackenzie Tsai"]
 license = "AGPL-3.0-or-later"
-repository = "https://github.com/kusule1351-hue/thought-desk"
+repository = "https://github.com/mackenzietsai/praxis-desk"
 edition = "2021"
 rust-version = "1.80"
 
@@ -44,7 +44,7 @@ tokio-stream = { version = "0.1", features = ["sync"] }
 tower-http = { version = "0.6", features = ["fs", "cors", "compression-gzip", "compression-br"] }
 notify = "7"
 reqwest = { version = "0.12", features = ["json", "rustls-tls"] }
-# The thoughtdesk:// link on the page the browser shows after signing in. It
+# The praxisdesk:// link on the page the browser shows after signing in. It
 # only brings the window forward: single-instance's "deep-link" feature, which
 # would hand the link's text to the app, stays off (see main.rs).
 tauri-plugin-deep-link = "2"
@@ -78,5 +78,5 @@ keyring = { version = "3.6", features = ["sync-secret-service", "crypto-rust"] }
 glib = "0.18"
 
 [[bin]]
-name = "thought-desk-web"
+name = "praxis-desk-web"
 path = "src/web_server.rs"

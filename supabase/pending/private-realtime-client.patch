@@ -16,7 +16,7 @@ index 320673f..29776d7 100644
    /** Requests, each with the Clerk session token. */
    readonly client = createClient(SUPABASE_URL, SUPABASE_KEY, { accessToken: () => clerk.sessionToken() });
 -  /** Realtime, with no sign-in at all: Realtime can't check sign-ins from
--   *  Clerk on a domain of its own (clerk.thoughtdesk.org,
+-   *  Clerk on a domain of its own (clerk.praxisdesk.org,
 -   *  supabase/realtime#1791), and what goes through it here needs none:
 -   *  empty signals to an inbox only its owner knows the name of, and
 -   *  wake-ups between the two people in a session. */

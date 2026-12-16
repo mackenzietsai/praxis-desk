@@ -1,10 +1,10 @@
 # Performance
 
-How Thought Desk stays small and fast, and how it was tested. For the short version, see the [README](../README.md).
+How Praxis Desk stays small and fast, and how it was tested. For the short version, see the [README](../README.md).
 
 ## Why it's light
 
-| | Thought Desk | Typical Electron notes app |
+| | Praxis Desk | Typical Electron notes app |
 |---|---|---|
 | Installer / binary | ~4.4 MB exe | 80–200 MB |
 | Memory, open | ~115 MB | 300–600 MB |

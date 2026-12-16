@@ -113,13 +113,19 @@ if (import.meta.env.DEV) LANGUAGES.push({ code: PSEUDO, name: '[Ƥşḗŭḓǿ]'
 
 // ------------------------------------------------------ choosing one
 
-const STORE = 'thoughtdesk.language';
+const STORE = 'praxisdesk.language';
+const LEGACY_STORE = 'thoughtdesk.language';
 /** "system" or a language's code. */
 export type Choice = string;
 
 function readChoice(): Choice {
   try {
-    return localStorage.getItem(STORE) || 'system';
+    let val = localStorage.getItem(STORE);
+    if (!val) {
+      val = localStorage.getItem(LEGACY_STORE);
+      if (val) localStorage.setItem(STORE, val);
+    }
+    return val || 'system';
   } catch {
     return 'system';
   }

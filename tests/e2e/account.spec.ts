@@ -174,7 +174,7 @@ test('deleting the account from Settings: asked once, proved with a code from th
   await open(page);
   await openSettingsAccount(page);
   const settings = page.getByRole('dialog');
-  await expect(settings.getByText('Leaving Thought Desk')).toBeVisible();
+  await expect(settings.getByText('Leaving Praxis Desk')).toBeVisible();
   // The newest one: a dialog that has been answered is still fading out when the next one opens.
   const ask = page.getByRole('alertdialog').last();
 

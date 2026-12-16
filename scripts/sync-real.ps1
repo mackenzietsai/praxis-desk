@@ -1,7 +1,7 @@
 <#
   The real two-computer sync test, on one computer: two debug builds of the app,
-  each with its own notes folder and app folder (THOUGHTDESK_DATA_DIR and
-  THOUGHTDESK_APP_DIR, debug builds only), the local test relay (server/, test
+  each with its own notes folder and app folder (PRAXISDESK_DATA_DIR and
+  PRAXISDESK_APP_DIR, debug builds only), the local test relay (server/, test
   mode, its storage in the scratch folder), and Playwright driving both windows
   over WebView2's remote debugging (tests/real/sync-real.spec.ts).
 
@@ -10,7 +10,7 @@
     pwsh scripts/sync-real.ps1 -Phase Start    start only (prints the scratch folder); then -Phase Stop -Root <it>
 
   Nothing here touches the installed app's folders (%APPDATA% and %LOCALAPPDATA%
-  \app.thoughtdesk.desktop): the run fails if anything in them changed.
+  \app.praxisdesk.desktop): the run fails if anything in them changed.
 #>
 param(
   [ValidateSet('Run', 'Start', 'Stop')] [string]$Phase = 'Run',
@@ -23,7 +23,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
 $tempBase = Join-Path $env:LOCALAPPDATA 'Temp'
-$owner = @("$env:APPDATA\app.thoughtdesk.desktop", "$env:LOCALAPPDATA\app.thoughtdesk.desktop")
+$owner = @("$env:APPDATA\app.praxisdesk.desktop", "$env:LOCALAPPDATA\app.praxisdesk.desktop")
 $ports = 8788, 1420, 9301, 9302
 
 function Assert-Scratch([string]$dir) {
@@ -70,7 +70,7 @@ function Start-All {
     & cargo build --manifest-path "$repo\src-tauri\Cargo.toml" 2>&1 | Out-File "$Root\logs\cargo.log"
     if ($LASTEXITCODE) { throw "cargo build failed (see $Root\logs\cargo.log)" }
   }
-  $exe = "$repo\src-tauri\target\debug\thought-desk.exe"
+  $exe = "$repo\src-tauri\target\debug\praxis-desk.exe"
   $state = @{ root = $Root; pids = @{} }
 
   $env:WRANGLER_SEND_METRICS = 'false'
@@ -90,14 +90,14 @@ function Start-All {
 
   $port = @{ A = 9301; B = 9302 }
   foreach ($n in 'A', 'B') {
-    $env:THOUGHTDESK_DATA_DIR = "$Root\$n\notes"
-    $env:THOUGHTDESK_APP_DIR = "$Root\$n\app"
+    $env:PRAXISDESK_DATA_DIR = "$Root\$n\notes"
+    $env:PRAXISDESK_APP_DIR = "$Root\$n\app"
     $env:WEBVIEW2_USER_DATA_FOLDER = "$Root\$n\webview"
     $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$($port[$n])"
     $p = Start-Process $exe -PassThru -RedirectStandardOutput "$Root\logs\app-$n.out.log" -RedirectStandardError "$Root\logs\app-$n.err.log"
     $state.pids["app$n"] = $p.Id
   }
-  Remove-Item Env:THOUGHTDESK_DATA_DIR, Env:THOUGHTDESK_APP_DIR, Env:WEBVIEW2_USER_DATA_FOLDER, Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
+  Remove-Item Env:PRAXISDESK_DATA_DIR, Env:PRAXISDESK_APP_DIR, Env:WEBVIEW2_USER_DATA_FOLDER, Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
   $state | ConvertTo-Json | Set-Content "$Root\state.json"
   Wait-Url 'http://127.0.0.1:9301/json/version' 60
   Wait-Url 'http://127.0.0.1:9302/json/version' 60

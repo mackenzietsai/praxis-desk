@@ -19,13 +19,13 @@ function base(): { http: string; ws: string } {
     const http = test.replace(/\/$/, '');
     return { http, ws: http.replace(/^http/, 'ws') };
   }
-  const host = ((import.meta.env.VITE_COWORK_URL as string | undefined) ?? (import.meta.env.DEV ? 'localhost:8787' : 'relay.thoughtdesk.org')).replace(/^\w+:\/\//, '').replace(/\/$/, '');
+  const host = ((import.meta.env.VITE_COWORK_URL as string | undefined) ?? (import.meta.env.DEV ? 'localhost:8787' : 'relay.praxisdesk.org')).replace(/^\w+:\/\//, '').replace(/\/$/, '');
   const local = /^(localhost|127\.0\.0\.1|\[::1\])(:|$)/.test(host);
   return { http: `${local ? 'http' : 'https'}://${host}`, ws: `${local ? 'ws' : 'wss'}://${host}` };
 }
 
 /** The subprotocol the server picks; the sign-in rides as the second one. */
-const PROTOCOL = 'thoughtdesk';
+const PROTOCOL = 'praxisdesk';
 /** Items whose data is bigger than this go up as blobs first (Durable Object storage costs far more than R2's). */
 export const BLOB_OVER = 64 * 1024;
 /** More than this off the server's clock and syncing stops (a wrong clock wins every merge). */

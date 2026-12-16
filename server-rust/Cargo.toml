@@ -1,12 +1,12 @@
 [package]
-name = "thought-desk-web"
+name = "praxis-desk-web"
 version = "0.10.2"
 edition = "2021"
 license = "AGPL-3.0-or-later"
-description = "Praxis Desk WebUI server and Markdown source-of-truth engine (forked from Thought Desk)"
+description = "Praxis Desk WebUI server and Markdown source-of-truth engine"
 
 [[bin]]
-name = "thought-desk-web"
+name = "praxis-desk-web"
 path = "../src-tauri/src/web_server.rs"
 
 [dependencies]

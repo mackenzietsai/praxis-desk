@@ -1,5 +1,5 @@
 /**
- * The Thought Desk mark: the two hands from Michelangelo's Creation of
+ * The Praxis Desk mark: the two hands from Michelangelo's Creation of
  * Adam, traced from the brand illustration (potrace) and framed on the
  * fingertips. Coordinates are for a 1024 square; FRAME places the traced
  * art on it.

@@ -41,7 +41,7 @@ test('with the flag off, nothing about sync shows or is remembered', async ({ pa
   await openAccountPane(page);
   await expect(page.getByRole('button', { name: 'Edit Profile…' })).toBeVisible();
   await expect(page.getByRole('progressbar', { name: 'Sync storage' })).toHaveCount(0);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('thoughtdesk.prefs.v1') ?? '{}').syncWelcomed)).toEqual({});
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('praxisdesk.prefs.v1') ?? '{}').syncWelcomed)).toEqual({});
 });
 
 test('signed out, the note shows as the app opens: its button leads to signing in, then to Settings → Account', async ({ page }) => {

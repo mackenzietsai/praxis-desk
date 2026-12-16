@@ -637,7 +637,7 @@ async function usedBefore(page: Page, saved: object = { theme: 'light', welcomed
   await page.addInitScript((saved) => {
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
-    localStorage.setItem('thoughtdesk.prefs.v1', JSON.stringify(saved));
+    localStorage.setItem('praxisdesk.prefs.v1', JSON.stringify(saved));
   }, saved);
 }
 
@@ -711,7 +711,7 @@ test('the note holds nothing up: no scrim, focus stays put, and the app works ar
   // Escape while typing keeps its own meaning: the note is not answered by it.
   await page.keyboard.press('Escape');
   await expect(intro(page)).toBeVisible();
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('thoughtdesk.prefs.v1') ?? '{}').importIntroduced ?? false)).toBe(false);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('praxisdesk.prefs.v1') ?? '{}').importIntroduced ?? false)).toBe(false);
   // One click, and it is gone for good.
   await intro(page).getByRole('button', { name: 'Not Now' }).click();
   await expect(intro(page)).toHaveCount(0);
@@ -737,7 +737,7 @@ test('Escape closes the note for good too', async ({ page }) => {
   await expect(intro(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(intro(page)).toHaveCount(0);
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('thoughtdesk.prefs.v1') ?? '{}').importIntroduced)).toBe(true);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('praxisdesk.prefs.v1') ?? '{}').importIntroduced)).toBe(true);
 });
 
 test('the note never comes over the importer, and opening the importer first means it never comes', async ({ page }) => {
@@ -772,8 +772,8 @@ test('who gets the one-time note, by what was saved before', async ({ page }) =>
     page.evaluate(async (saved) => {
       // The copy loaded last saves itself a moment after loading: let it, so it can't overwrite what this sets up.
       await new Promise((r) => setTimeout(r, 400));
-      if (saved) localStorage.setItem('thoughtdesk.prefs.v1', JSON.stringify(saved));
-      else localStorage.removeItem('thoughtdesk.prefs.v1');
+      if (saved) localStorage.setItem('praxisdesk.prefs.v1', JSON.stringify(saved));
+      else localStorage.removeItem('praxisdesk.prefs.v1');
       const t = Date.now() - Math.floor(Math.random() * 1e6);
       const { prefs } = await import(`/src/lib/prefs.svelte.ts?t=${t}` as string);
       return { welcomed: prefs.welcomed as boolean, introduced: prefs.importIntroduced as boolean };

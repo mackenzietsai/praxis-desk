@@ -54,7 +54,7 @@ test('a colour that is not in the palette is not written', () => {
 test('links go to the web or an email address, and nowhere else', () => {
   assert.equal(safeHref('https://example.com/a?b=1'), 'https://example.com/a?b=1');
   assert.equal(safeHref('mailto:someone@example.com'), 'mailto:someone@example.com');
-  for (const bad of ['javascript:alert(1)', 'JaVaScRiPt:alert(1)', 'java\tscript:alert(1)', ' javascript:alert(1)', 'data:text/html,<script>1</script>', 'vbscript:x', 'file:///c:/x', 'tdfile://localhost/a.png', 'thoughtdesk://pro', '/relative', 'example.com', '', 42, null]) {
+  for (const bad of ['javascript:alert(1)', 'JaVaScRiPt:alert(1)', 'java\tscript:alert(1)', ' javascript:alert(1)', 'data:text/html,<script>1</script>', 'vbscript:x', 'file:///c:/x', 'tdfile://localhost/a.png', 'praxisdesk://pro', '/relative', 'example.com', '', 42, null]) {
     assert.equal(safeHref(bad), null, String(bad));
   }
   assert.equal(html(p(t('go', { type: 'link', attrs: { href: 'https://example.com/?q="><script>' } }))), '<p><a href="https://example.com/?q=%22%3E%3Cscript%3E" rel="noopener noreferrer nofollow ugc">go</a></p>');

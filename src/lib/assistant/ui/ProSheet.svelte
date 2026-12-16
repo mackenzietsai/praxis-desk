@@ -69,8 +69,8 @@
       <input type="checkbox" bind:checked={agreed} />
       <span>
         <Rich key="assistant.pro.agree">
-          {#snippet terms(text: string)}<a href="https://thoughtdesk.org/terms" onclick={(e) => open(e, 'terms')}>{text}</a>{/snippet}
-          {#snippet privacy(text: string)}<a href="https://thoughtdesk.org/privacy" onclick={(e) => open(e, 'privacy')}>{text}</a>{/snippet}
+          {#snippet terms(text: string)}<a href="https://praxisdesk.org/terms" onclick={(e) => open(e, 'terms')}>{text}</a>{/snippet}
+          {#snippet privacy(text: string)}<a href="https://praxisdesk.org/privacy" onclick={(e) => open(e, 'privacy')}>{text}</a>{/snippet}
         </Rich>
       </span>
     </label>

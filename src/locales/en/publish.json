@@ -110,7 +110,7 @@
   "errors": {
     "signedOut": "You need to sign in to publish.",
     "closed": "Publishing isn't open to your account yet.",
-    "blocked": "Publishing is turned off for this account. Write to support@thoughtdesk.org if you think this is a mistake.",
+    "blocked": "Publishing is turned off for this account. Write to support@praxisdesk.org if you think this is a mistake.",
     "off": "Publishing isn't available right now. Try again later.",
     "tooBig": "This page is too big to publish. Its text and pictures can add up to {size} MB.",
     "@tooBig": "{size} is a number of megabytes",
@@ -226,7 +226,7 @@
     "errors": {
       "signedOut": "You need to sign in to share a form.",
       "closed": "Forms on the web aren't open to your account yet.",
-      "blocked": "Forms on the web are turned off for this account. Write to support@thoughtdesk.org if you think this is a mistake.",
+      "blocked": "Forms on the web are turned off for this account. Write to support@praxisdesk.org if you think this is a mistake.",
       "off": "Forms on the web aren't available right now. Try again later.",
       "busy": "Another of your computers is collecting answers. Try again in a moment.",
       "empty": "This form has no question that can be asked on the web.",

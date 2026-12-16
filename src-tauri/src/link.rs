@@ -1,8 +1,8 @@
-//! The thoughtdesk:// link. The installers register the scheme (tauri.conf.json) so a page can hand
+//! The praxisdesk:// link. The installers register the scheme (tauri.conf.json) so a page can hand
 //! someone back to the app: the page after signing in (auth.rs) and the website's "Get Pro" button.
 //!
 //! Any website can open such a link, so it can't be trusted to say anything. Every link brings the window
-//! forward (main.rs), and one link does one thing more: `thoughtdesk://pro`, with `?cadence=monthly` or
+//! forward (main.rs), and one link does one thing more: `praxisdesk://pro`, with `?cadence=monthly` or
 //! `?cadence=yearly` at most, opens the sheet about Pro. That sheet only tells what Pro is and asks the
 //! person to tick a box and press a button before anything is paid, so the worst a stranger's page can
 //! do with it is show it. The link is matched whole against those three spellings; anything else, and any
@@ -38,7 +38,7 @@ pub fn pro_link(link: &str) -> Option<Cadence> {
     }
     // Browsers and systems may change the case of the scheme and the host, and add a slash after the host.
     let lower = link.to_ascii_lowercase();
-    let rest = lower.strip_prefix("thoughtdesk://pro")?;
+    let rest = lower.strip_prefix("praxisdesk://pro")?;
     let rest = rest.strip_prefix('/').unwrap_or(rest);
     match rest {
         "" | "?cadence=monthly" => Some(Cadence::Monthly),
@@ -75,30 +75,30 @@ mod tests {
 
     #[test]
     fn opens_the_pro_sheet_for_the_three_links_only() {
-        assert_eq!(pro_link("thoughtdesk://pro"), Some(Cadence::Monthly));
-        assert_eq!(pro_link("thoughtdesk://pro/"), Some(Cadence::Monthly));
-        assert_eq!(pro_link("thoughtdesk://pro?cadence=monthly"), Some(Cadence::Monthly));
-        assert_eq!(pro_link("thoughtdesk://pro/?cadence=yearly"), Some(Cadence::Yearly));
-        assert_eq!(pro_link("ThoughtDesk://PRO?cadence=Yearly"), Some(Cadence::Yearly));
+        assert_eq!(pro_link("praxisdesk://pro"), Some(Cadence::Monthly));
+        assert_eq!(pro_link("praxisdesk://pro/"), Some(Cadence::Monthly));
+        assert_eq!(pro_link("praxisdesk://pro?cadence=monthly"), Some(Cadence::Monthly));
+        assert_eq!(pro_link("praxisdesk://pro/?cadence=yearly"), Some(Cadence::Yearly));
+        assert_eq!(pro_link("PraxisDesk://PRO?cadence=Yearly"), Some(Cadence::Yearly));
         for other in [
             "",
-            "thoughtdesk://open",
-            "thoughtdesk://pro?cadence=weekly",
-            "thoughtdesk://pro?cadence=yearly&x=1",
-            "thoughtdesk://pro?x=1&cadence=yearly",
-            "thoughtdesk://pro?cadence=yearly#x",
-            "thoughtdesk://profile",
-            "thoughtdesk://pro/checkout",
-            "thoughtdesk://pro@evil.example",
-            "https://thoughtdesk.org/pro",
-            "xthoughtdesk://pro",
-            " thoughtdesk://pro",
-            "C:\\Program Files\\Thought Desk\\thought-desk.exe",
+            "praxisdesk://open",
+            "praxisdesk://pro?cadence=weekly",
+            "praxisdesk://pro?cadence=yearly&x=1",
+            "praxisdesk://pro?x=1&cadence=yearly",
+            "praxisdesk://pro?cadence=yearly#x",
+            "praxisdesk://profile",
+            "praxisdesk://pro/checkout",
+            "praxisdesk://pro@evil.example",
+            "https://praxisdesk.org/pro",
+            "xpraxisdesk://pro",
+            " praxisdesk://pro",
+            "C:\\Program Files\\Praxis Desk\\praxis-desk.exe",
             "--flag",
         ] {
             assert_eq!(pro_link(other), None, "{other:?}");
         }
-        assert_eq!(pro_link(&format!("thoughtdesk://pro?cadence=yearly{}", " ".repeat(100))), None);
+        assert_eq!(pro_link(&format!("praxisdesk://pro?cadence=yearly{}", " ".repeat(100))), None);
     }
 
     #[test]

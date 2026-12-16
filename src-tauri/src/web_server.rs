@@ -119,7 +119,7 @@ fn opt_s(args: &Value, key: &str) -> Option<String> {
 async fn health(State(st): State<AppState>) -> impl IntoResponse {
     Json(json!({
         "ok": true,
-        "service": "thought-desk-web",
+        "service": "praxis-desk-web",
         "md_dir": st.md_dir.to_string_lossy(),
     }))
 }
@@ -268,7 +268,7 @@ async fn google_oauth_callback(
         return Html("<h3>Missing authorization code</h3>".to_string());
     };
     match calendar_sync::google_exchange_code(&st.data_dir, code, "").await {
-        Ok(()) => Html("<h3>Google Calendar connected! You can close this window and click Sync Now in Thought Desk.</h3>".to_string()),
+        Ok(()) => Html("<h3>Google Calendar connected! You can close this window and click Sync Now in Praxis Desk.</h3>".to_string()),
         Err(e) => Html(format!("<h3>Google OAuth failed: {}</h3>", e)),
     }
 }
@@ -820,15 +820,19 @@ async fn main() {
     let host = std::env::var("HOST").unwrap_or_else(|_| "127.0.0.1".to_string());
     let home_dir = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
     let md_dir = PathBuf::from(
-        std::env::var("THOUGHTDESK_MD_DIR")
+        std::env::var("PRAXISDESK_MD_DIR")
+            .or_else(|_| std::env::var("THOUGHTDESK_MD_DIR"))
             .unwrap_or_else(|_| format!("{}/.praxis-desk/workspace", home_dir)),
     );
     let data_dir = PathBuf::from(
-        std::env::var("THOUGHTDESK_DATA_DIR")
+        std::env::var("PRAXISDESK_DATA_DIR")
+            .or_else(|_| std::env::var("THOUGHTDESK_DATA_DIR"))
             .unwrap_or_else(|_| format!("{}/.praxis-desk/index", home_dir)),
     );
     let dist_dir = PathBuf::from(
-        std::env::var("THOUGHTDESK_DIST_DIR").unwrap_or_else(|_| "dist".to_string()),
+        std::env::var("PRAXISDESK_DIST_DIR")
+            .or_else(|_| std::env::var("THOUGHTDESK_DIST_DIR"))
+            .unwrap_or_else(|_| "dist".to_string()),
     );
 
     std::fs::create_dir_all(&md_dir).expect("create md_dir");
@@ -917,7 +921,7 @@ async fn main() {
 
     let addr: SocketAddr = format!("{}:{}", host, port).parse().expect("valid bind addr");
     println!(
-        "[thought-desk-web] listening on http://{} (md_dir={})",
+        "[praxis-desk-web] listening on http://{} (md_dir={})",
         addr,
         md_dir.display()
     );

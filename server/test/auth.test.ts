@@ -5,7 +5,7 @@ import { SignJWT, UnsecuredJWT, generateKeyPair, type JWTVerifyGetKey } from 'jo
 import { authorize, isLocal, personOf, tokenFrom, type AuthDeps, type AuthEnv } from '../src/auth.ts';
 
 const DEV = 'https://example-dev.clerk.accounts.dev';
-const PROD = 'https://clerk.thoughtdesk.org';
+const PROD = 'https://clerk.praxisdesk.org';
 const env: AuthEnv = {
   SUPABASE_URL: 'https://project.supabase.co',
   SUPABASE_KEY: 'sb_publishable_test',
@@ -133,17 +133,17 @@ test('test sign-ins work only in test mode, and only from this computer', async 
 });
 
 test('only a request from this computer counts as local', () => {
-  const from = (ip?: string) => new Request('https://relay.thoughtdesk.org/', { headers: ip ? { 'CF-Connecting-IP': ip } : {} });
+  const from = (ip?: string) => new Request('https://relay.praxisdesk.org/', { headers: ip ? { 'CF-Connecting-IP': ip } : {} });
   assert.equal(isLocal(from('127.0.0.1')), true);
   assert.equal(isLocal(from('::1')), true);
   assert.equal(isLocal(from('203.0.113.7')), false);
   assert.equal(isLocal(from()), false);
 });
 
-test('the token comes from the subprotocols, only after "thoughtdesk"', () => {
-  assert.equal(tokenFrom('thoughtdesk, eyJ.a.b'), 'eyJ.a.b');
-  assert.equal(tokenFrom('thoughtdesk,eyJ.a.b'), 'eyJ.a.b');
-  assert.equal(tokenFrom('thoughtdesk'), '');
+test('the token comes from the subprotocols, only after "praxisdesk"', () => {
+  assert.equal(tokenFrom('praxisdesk, eyJ.a.b'), 'eyJ.a.b');
+  assert.equal(tokenFrom('praxisdesk,eyJ.a.b'), 'eyJ.a.b');
+  assert.equal(tokenFrom('praxisdesk'), '');
   assert.equal(tokenFrom('other, eyJ.a.b'), '');
   assert.equal(tokenFrom(null), '');
 });

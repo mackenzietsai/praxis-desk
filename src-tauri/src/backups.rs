@@ -1,7 +1,7 @@
 //! Automatic backups of the notes database.
 //!
 //! About once a day, while the app is open, a consistent copy of
-//! `thoughtdesk.db` is written with `VACUUM INTO` into a `Backups` folder in
+//! `praxisdesk.db` is written with `VACUUM INTO` into a `Backups` folder in
 //! the app's own folder: never in a folder the user chose, which may be on a
 //! cloud drive that damages the database and would take the backups with it.
 //! A copy the same as the newest one isn't kept, and a database that fails
@@ -30,17 +30,26 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 pub const FOLDER: &str = "Backups";
-const DB: &str = "thoughtdesk.db";
+const DB: &str = "praxisdesk.db";
+const LEGACY_DB: &str = "thoughtdesk.db";
 /// The database and what SQLite keeps beside it while it's open.
-const LIVE: [&str; 3] = [DB, "thoughtdesk.db-wal", "thoughtdesk.db-shm"];
-/// A backup is "thoughtdesk 2026-10-24 0930.db" (UTC, as `location::stamp` writes it).
-const PREFIX: &str = "thoughtdesk ";
+const LIVE: [&str; 6] = [
+    DB,
+    "praxisdesk.db-wal",
+    "praxisdesk.db-shm",
+    LEGACY_DB,
+    "thoughtdesk.db-wal",
+    "thoughtdesk.db-shm",
+];
+/// A backup is "praxisdesk 2026-10-24 0930.db" (UTC, as `location::stamp` writes it).
+const PREFIX: &str = "praxisdesk ";
+const LEGACY_PREFIX: &str = "thoughtdesk ";
 /// The copy while it's being written: only a whole one gets a backup's name.
 const PARTIAL: &str = "snapshot.partial";
 const STATE: &str = "state.json";
 const PENDING: &str = "restore.json";
 /// The backup on its way in, in the notes folder, during a restore.
-const INCOMING: &str = "thoughtdesk.db.restoring";
+const INCOMING: &str = "praxisdesk.db.restoring";
 const DAY: i64 = 86_400_000;
 /// A backup is due this long after the last one was made or found unneeded:
 /// under a day, so someone who opens the app at the same hour gets one daily.
@@ -82,7 +91,10 @@ pub struct Backup {
 
 /// When a backup was made, from its name; None for any other file.
 fn time_of(name: &str) -> Option<i64> {
-    let rest = name.strip_prefix(PREFIX)?.strip_suffix(".db")?;
+    let rest = name
+        .strip_prefix(PREFIX)
+        .or_else(|| name.strip_prefix(LEGACY_PREFIX))?
+        .strip_suffix(".db")?;
     if rest.len() < 15 || !rest.is_char_boundary(15) {
         return None;
     }
@@ -211,7 +223,7 @@ fn snapshot(data_dir: &Path, dir: &Path, now: i64) -> std::result::Result<Option
     remove_if_there(&partial)?;
     {
         // A connection of its own, which only reads: nothing waits for it.
-        let source = read_only(&data_dir.join(DB))?;
+        let source = read_only(&data_dir.join(crate::db::resolve_db_name(data_dir)))?;
         if !sound(&source)? {
             return Err(Trouble::Damaged);
         }
@@ -558,11 +570,11 @@ mod tests {
         db.create_page(None, None, "Lecture 1", "").unwrap();
 
         let backup = made(run(&home, &dir, T0, false));
-        assert_eq!(backup.name, "thoughtdesk 2026-10-24 0930.db");
+        assert_eq!(backup.name, "praxisdesk 2026-10-24 0930.db");
         assert_eq!(backup.at, T0);
         assert_eq!(titles(&dir.join(&backup.name)), ["Getting started", "Lecture 1"]);
         // Nothing half-made, and nothing in the notes folder.
-        assert_eq!(names(&dir), ["state.json", "thoughtdesk 2026-10-24 0930.db"]);
+        assert_eq!(names(&dir), ["praxisdesk 2026-10-24 0930.db", "state.json"]);
         assert!(!home.join(FOLDER).exists());
         assert_eq!(list(&dir), [backup]);
         // The notes are still open and can be written.
@@ -611,7 +623,7 @@ mod tests {
         let first = made(run(&home, &dir, T0, true));
         db.create_page(None, None, "A moment later", "").unwrap();
         let second = made(run(&home, &dir, T0 + 5_000, true));
-        assert_eq!(second.name, "thoughtdesk 2026-10-24 0930 (2).db");
+        assert_eq!(second.name, "praxisdesk 2026-10-24 0930 (2).db");
         assert!(second.at > first.at);
         // And only the newer of a day is kept.
         assert_eq!(list(&dir), [second]);
@@ -652,8 +664,8 @@ mod tests {
         let dir = app.join(FOLDER);
         let db = Db::open(&home).unwrap();
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("thoughtdesk-before-sync.db"), b"not ours").unwrap();
-        std::fs::write(dir.join("thoughtdesk notes.db"), b"not ours").unwrap();
+        std::fs::write(dir.join("praxisdesk-before-sync.db"), b"not ours").unwrap();
+        std::fs::write(dir.join("praxisdesk notes.db"), b"not ours").unwrap();
         std::fs::write(dir.join("essay.docx"), b"not ours").unwrap();
 
         for day in 0..45 {
@@ -668,7 +680,7 @@ mod tests {
         // The newest holds every page; the oldest kept still opens.
         assert!(titles(&dir.join(&left[0].name)).contains(&"Day 44".to_string()));
         assert!(!titles(&dir.join(&left.last().unwrap().name)).is_empty());
-        for stranger in ["thoughtdesk-before-sync.db", "thoughtdesk notes.db", "essay.docx"] {
+        for stranger in ["praxisdesk-before-sync.db", "praxisdesk notes.db", "essay.docx"] {
             assert!(dir.join(stranger).is_file(), "{stranger}");
         }
     }
@@ -794,11 +806,11 @@ mod tests {
 
         // Only a backup from the list, never a path.
         std::fs::write(app.join("elsewhere.db"), b"x").unwrap();
-        for name in ["../elsewhere.db", "state.json", "thoughtdesk 2026-01-01 0000.db", ""] {
+        for name in ["../elsewhere.db", "state.json", "praxisdesk 2026-01-01 0000.db", ""] {
             assert!(request_restore(&dir, &home, name).is_err(), "{name}");
         }
         // One that can't be read is refused when asked for.
-        let broken = "thoughtdesk 2026-10-25 0930.db";
+        let broken = "praxisdesk 2026-10-25 0930.db";
         std::fs::write(dir.join(broken), vec![0x5a; 20_000]).unwrap();
         assert!(request_restore(&dir, &home, broken).is_err());
         assert!(!dir.join(PENDING).exists());
@@ -902,17 +914,18 @@ mod tests {
         for at in [0, T0, T0 + 17 * DAY + 5 * HOUR, 1_709_251_140_000] {
             assert_eq!(time_of(&format!("{PREFIX}{}.db", stamp(at))), Some(at));
         }
+        assert_eq!(time_of("praxisdesk 2026-10-24 0930 (3).db"), Some(T0 + 3));
         assert_eq!(time_of("thoughtdesk 2026-10-24 0930 (3).db"), Some(T0 + 3));
         for other in [
-            "thoughtdesk.db",
-            "thoughtdesk-before-sync.db",
-            "thoughtdesk 2026-10-24 0930.db-wal",
-            "thoughtdesk 2026-13-24 0930.db",
-            "thoughtdesk 2026-10-24 2460.db",
-            "thoughtdesk 2026-10-24 093.db",
-            "thoughtdesk 2026-10-24 0930 copy.db",
-            "thoughtdesk +026-10-24 0930.db",
-            "thoughtdesk 2026-10-24 09é0.db",
+            "praxisdesk.db",
+            "praxisdesk-before-sync.db",
+            "praxisdesk 2026-10-24 0930.db-wal",
+            "praxisdesk 2026-13-24 0930.db",
+            "praxisdesk 2026-10-24 2460.db",
+            "praxisdesk 2026-10-24 093.db",
+            "praxisdesk 2026-10-24 0930 copy.db",
+            "praxisdesk +026-10-24 0930.db",
+            "praxisdesk 2026-10-24 09é0.db",
             "snapshot.partial",
         ] {
             assert_eq!(time_of(other), None, "{other}");

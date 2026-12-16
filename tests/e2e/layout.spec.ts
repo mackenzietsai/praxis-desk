@@ -118,7 +118,7 @@ for (const { name, width, prefs, below, homeColumns } of CASES) {
     await page.setViewportSize({ width, height: 820 });
     await page.addInitScript((pr) => {
       if (sessionStorage.getItem('seeded')) return;
-      localStorage.setItem('thoughtdesk.prefs.v1', JSON.stringify({ welcomed: true, ...pr }));
+      localStorage.setItem('praxisdesk.prefs.v1', JSON.stringify({ welcomed: true, ...pr }));
       sessionStorage.setItem('seeded', '1');
     }, prefs);
     await open(page);

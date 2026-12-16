@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
 
 const FILES = {
-  windows: 'Thought.Desk_0.10.0_x64-setup.exe',
-  mac: 'Thought.Desk_0.10.0_universal.dmg',
-  linux: 'Thought.Desk_0.10.0_amd64.AppImage',
-  deb: 'Thought.Desk_0.10.0_amd64.deb',
+  windows: 'Praxis.Desk_0.10.0_x64-setup.exe',
+  mac: 'Praxis.Desk_0.10.0_universal.dmg',
+  linux: 'Praxis.Desk_0.10.0_amd64.AppImage',
+  deb: 'Praxis.Desk_0.10.0_amd64.deb',
 };
 
 test('the install page shows the files, sizes and checksums of the latest release', async ({ page, request }) => {
@@ -16,7 +16,7 @@ test('the install page shows the files, sizes and checksums of the latest releas
   await expect(page.locator('[data-installer="mac"] code.full')).toHaveText('b'.repeat(64));
   await expect(page.locator('[data-installer="linux"] code.full').first()).toHaveText('c'.repeat(64));
   await expect(page.locator('[data-installer="windows"] summary')).toContainText('aaaaaaaaaaaa…');
-  await expect(page.locator('a[data-release]').first()).toHaveAttribute('href', 'https://github.com/kusule1351-hue/thought-desk/releases/tag/v0.10.0');
+  await expect(page.locator('a[data-release]').first()).toHaveAttribute('href', 'https://github.com/mackenzietsai/praxis-desk/releases/tag/v0.10.0');
 });
 
 test('the SmartScreen note is in the Windows card only', async ({ page }) => {

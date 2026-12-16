@@ -1,7 +1,7 @@
 {
-  "name": "thought-desk-site",
+  "name": "praxis-desk-site",
   "private": true,
-  "description": "thoughtdesk.org: the website, served by a small Cloudflare Worker",
+  "description": "praxisdesk.org: the website, served by a small Cloudflare Worker",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "scripts": {

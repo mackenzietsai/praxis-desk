@@ -1,6 +1,6 @@
 {
-  "welcome": "Welcome to Thought Desk",
-  "@welcome": "heading of the first screen a new install shows, also that screen's name for screen readers. Thought Desk is the app's name: keep it as it is",
+  "welcome": "Welcome to Praxis Desk",
+  "@welcome": "heading of the first screen a new install shows, also that screen's name for screen readers. Praxis Desk is the app's name: keep it as it is",
   "lead": "Your notes, classes and deadlines in one quiet place. Everything stays on this computer.",
   "@lead": "line under the welcome heading",
   "nameLabel": "What should we call you?",
@@ -77,8 +77,8 @@
   "@skip": "button on the first welcome step while no name is typed: goes on without one",
   "continue": "Continue",
   "@continue": "button that goes on to the next welcome step",
-  "start": "Start using Thought Desk",
-  "@start": "button on the last welcome step that closes it and opens Home. Thought Desk is the app's name: keep it as it is",
+  "start": "Start using Praxis Desk",
+  "@start": "button on the last welcome step that closes it and opens Home. Praxis Desk is the app's name: keep it as it is",
   "stepOf": "Step {step} of {total}",
   "@stepOf": "screen-reader name of the dots that show progress through the welcome; {step} is the current step's number, {total} how many steps there are",
   "search": {

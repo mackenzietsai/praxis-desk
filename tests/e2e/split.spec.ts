@@ -84,7 +84,7 @@ test('split view: open, edit, swap, resize and close', async ({ page }) => {
     await page.mouse.move(d.x - 200, d.y + 300, { steps: 8 });
     await page.mouse.up();
     await wait();
-    const ratio = await page.evaluate(() => JSON.parse(localStorage.getItem('thoughtdesk.prefs.v1') || '{}').splitRatio);
+    const ratio = await page.evaluate(() => JSON.parse(localStorage.getItem('praxisdesk.prefs.v1') || '{}').splitRatio);
     expect(ratio).toBeGreaterThan(0.55);
   });
 

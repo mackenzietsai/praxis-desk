@@ -55,11 +55,11 @@ export interface SearchHit {
 
 export interface DataInfo {
   dataDir: string;
-  /** Thought Desk's own folder, where notes are kept unless another is chosen. */
+  /** Praxis Desk's own folder, where notes are kept unless another is chosen. */
   defaultDir: string;
   /** The notes are in a folder the user chose. */
   chosenDir: boolean;
-  /** THOUGHTDESK_DATA_DIR set the folder, so Settings can't change it. */
+  /** PRAXISDESK_DATA_DIR set the folder, so Settings can't change it. */
   envDir: boolean;
   /** A chosen folder that wasn't there at start-up. */
   missingDir: string | null;
@@ -86,7 +86,7 @@ export interface Backup {
 }
 
 export interface BackupStatus {
-  /** The backups folder: in Thought Desk's own folder, never a chosen one. */
+  /** The backups folder: in Praxis Desk's own folder, never a chosen one. */
   dir: string;
   /** Newest first. */
   backups: Backup[];

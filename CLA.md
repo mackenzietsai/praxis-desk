@@ -1,8 +1,8 @@
-# Thought Desk Contributor License Agreement
+# Praxis Desk Contributor License Agreement
 
 Version 1.0, October 2026
 
-Thank you for contributing to Thought Desk. This agreement lets the project
+Thank you for contributing to Praxis Desk. This agreement lets the project
 keep using your contribution as it grows, for example to publish it in app
 stores whose terms don't fit the AGPL, or to offer the code under other
 licences, while **you keep the copyright to your work**.
@@ -15,10 +15,10 @@ Contributions to the Project.
 ## 1. Definitions
 
 - **"You"** means the person signing this agreement.
-- **"Maintainer"** means Kusule, the owner of the Thought Desk project, and
+- **"Maintainer"** means Kusule, the owner of the Praxis Desk project, and
   anyone the Maintainer passes the project on to.
-- **"Project"** means Thought Desk, at
-  https://github.com/kusule1351-hue/thought-desk, including its code,
+- **"Project"** means Praxis Desk, at
+  https://github.com/mackenzietsai/praxis-desk, including its code,
   documentation and other files.
 - **"Contribution"** means any work You submit to the Project, such as code,
   documentation, designs or translations, through a pull request, a patch, an

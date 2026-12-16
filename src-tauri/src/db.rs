@@ -509,7 +509,7 @@ CREATE TABLE sync_quarantine (
 );
 ";
 
-const WELCOME_HTML: &str = r#"<p>Thought Desk is a quiet place to write. Everything stays on this computer, in a single local database.</p>
+const WELCOME_HTML: &str = r#"<p>Praxis Desk is a quiet place to write. Everything stays on this computer, in a single local database.</p>
 <h2>The basics</h2>
 <ul data-type="taskList">
 <li data-type="taskItem" data-checked="true"><p>Open this page</p></li>
@@ -554,13 +554,24 @@ pub struct Db {
     pub files_dir: PathBuf,
 }
 
+pub(crate) fn resolve_db_name(data_dir: &Path) -> &'static str {
+    let primary = "praxisdesk.db";
+    let legacy = "thoughtdesk.db";
+    if !data_dir.join(primary).exists() && data_dir.join(legacy).exists() {
+        legacy
+    } else {
+        primary
+    }
+}
+
 impl Db {
     pub fn open(data_dir: &Path) -> Result<Self> {
         std::fs::create_dir_all(data_dir)?;
         let files_dir = data_dir.join("files");
         std::fs::create_dir_all(&files_dir)?;
 
-        let conn = Connection::open(data_dir.join("thoughtdesk.db"))?;
+        let db_path = data_dir.join(resolve_db_name(data_dir));
+        let conn = Connection::open(&db_path)?;
         // auto_vacuum only takes effect on a new database (or after VACUUM):
         // deleted pages then give their space back instead of leaving holes.
         // The WAL is trimmed back to 16 MB after big writes.
@@ -576,7 +587,7 @@ impl Db {
         // Opened before migrating (so the file exists); it only reads, and
         // sees the schema the migrations leave once they've committed.
         let reader = Connection::open_with_flags(
-            data_dir.join("thoughtdesk.db"),
+            &db_path,
             OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
         )?;
         // Every save resets this connection's page cache, so it reads through

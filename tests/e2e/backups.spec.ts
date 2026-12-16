@@ -8,7 +8,7 @@ import { test, expect, open, MOD } from './fixtures';
 /** What the stand-in answers for the backups: a test's own, laid over one with nothing in it. */
 async function withBackups(page: Page, status: Record<string, unknown>) {
   await page.addInitScript((s) => {
-    (window as any).__backups = { dir: 'C:\\Thought Desk\\Backups', backups: [], problem: null, restored: null, restoreError: null, ...s };
+    (window as any).__backups = { dir: 'C:\\Praxis Desk\\Backups', backups: [], problem: null, restored: null, restoreError: null, ...s };
   }, status);
 }
 
@@ -60,7 +60,7 @@ test('Storage shows the last backup, opens the folder, and restores one after as
   await test.step('confirming asks the Rust side for that backup', async () => {
     await restore.click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Restore Backup' }).click();
-    await expect.poll(() => calls(page)).toEqual([{ cmd: 'backup_reveal' }, { cmd: 'backup_restore', name: 'thoughtdesk 2026-10-24 0930.db' }]);
+    await expect.poll(() => calls(page)).toEqual([{ cmd: 'backup_reveal' }, { cmd: 'backup_restore', name: 'praxisdesk 2026-10-24 0930.db' }]);
   });
 });
 
@@ -69,7 +69,7 @@ test('with no backup yet there is nothing to restore', async ({ page }) => {
   await open(page);
   await openStorage(page);
   const row = backupsRow(page);
-  await expect(row).toContainText('No backup yet. The first is made a minute after Thought Desk starts.');
+  await expect(row).toContainText('No backup yet. The first is made a minute after Praxis Desk starts.');
   await expect(row.getByRole('button', { name: 'Restore…' })).toBeDisabled();
   await expect(row.getByRole('button', { name: 'Open Folder' })).toBeEnabled();
 });
@@ -79,8 +79,8 @@ test('a database that failed its check is pointed out, and the backups it has ar
   await withBackups(page, {
     problem: 'damaged',
     backups: [
-      { name: 'thoughtdesk 2026-10-20 1200.db', at: day, bytes: 5 << 20 },
-      { name: 'thoughtdesk 2026-10-19 1200.db', at: day - 86_400_000, bytes: 4 << 20 },
+      { name: 'praxisdesk 2026-10-20 1200.db', at: day, bytes: 5 << 20 },
+      { name: 'praxisdesk 2026-10-19 1200.db', at: day - 86_400_000, bytes: 4 << 20 },
     ],
   });
   await open(page);
@@ -102,7 +102,7 @@ test('a backup that could not be written is said in Storage, without a notice', 
   await withBackups(page, { problem: 'failed' });
   await open(page);
   await openStorage(page);
-  await expect(backupsRow(page)).toContainText("The last backup couldn't be made. Thought Desk tries again every hour.");
+  await expect(backupsRow(page)).toContainText("The last backup couldn't be made. Praxis Desk tries again every hour.");
   await expect(page.locator('.toast')).toHaveCount(0);
 });
 

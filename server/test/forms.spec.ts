@@ -179,7 +179,7 @@ describe('a form on the web', () => {
     expect(html).not.toContain('class="summary"');
     expect(html).toContain('<textarea id="q-p-note" name="q-p-note" maxlength="5000"></textarea>');
     expect(html).toContain('<button type="submit">Send</button>');
-    expect(html).toContain('Made with Thought Desk');
+    expect(html).toContain('Made with Praxis Desk');
     expect(html).toContain('Report this page');
     expect(html).not.toMatch(/<script/i);
   });

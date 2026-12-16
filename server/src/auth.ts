@@ -1,11 +1,11 @@
 /**
- * Who may join a room: someone signed in to Thought Desk (a Clerk session
+ * Who may join a room: someone signed in to Praxis Desk (a Clerk session
  * token, checked against the Clerk instance's public keys) who is one of the
  * two people in that session while it's active. The relay asks Supabase with
  * the person's own token, so the database's row-level security makes the
  * decision.
  *
- * The token comes as the WebSocket's second subprotocol ("thoughtdesk,
+ * The token comes as the WebSocket's second subprotocol ("praxisdesk,
  * <token>"), never in the address, so it stays out of URLs and their logs.
  * Clerk's tokens last a minute, so the app sends fresh ones over the open
  * connection, and the room checks those too (index.ts).
@@ -18,7 +18,7 @@ export interface AuthEnv {
   SUPABASE_URL: string;
   /** Its publishable key (public by design). */
   SUPABASE_KEY: string;
-  /** The Clerk instances people sign in with, by issuer, comma-separated (e.g. https://clerk.thoughtdesk.org). */
+  /** The Clerk instances people sign in with, by issuer, comma-separated (e.g. https://clerk.praxisdesk.org). */
   CLERK_ISSUERS: string;
   /** Where the app runs, comma-separated (e.g. http://tauri.localhost): a token made on any other page is refused. */
   APP_ORIGINS: string;
@@ -36,9 +36,9 @@ export interface AuthDeps {
 }
 
 /** The subprotocol the app offers, and the relay picks. */
-export const PROTOCOL = 'thoughtdesk';
+export const PROTOCOL = 'praxisdesk';
 
-/** The token from a Sec-WebSocket-Protocol header ("thoughtdesk, <token>"), or ''. */
+/** The token from a Sec-WebSocket-Protocol header ("praxisdesk, <token>"), or ''. */
 export function tokenFrom(protocols: string | null): string {
   const [name, token] = (protocols ?? '').split(',').map((p) => p.trim());
   return name === PROTOCOL && token ? token : '';

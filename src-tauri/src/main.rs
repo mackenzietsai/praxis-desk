@@ -33,22 +33,24 @@ use tauri::{Emitter, Manager};
 use tauri_plugin_global_shortcut::ShortcutState;
 use tauri_plugin_window_state::StateFlags;
 
-/// THOUGHTDESK_DATA_DIR points the app at another notes folder (portable
+/// PRAXISDESK_DATA_DIR (or legacy THOUGHTDESK_DATA_DIR) points the app at another notes folder (portable
 /// installs, or a scratch copy for testing).
 fn custom_data_dir() -> Option<PathBuf> {
-    std::env::var_os("THOUGHTDESK_DATA_DIR")
+    std::env::var_os("PRAXISDESK_DATA_DIR")
+        .or_else(|| std::env::var_os("THOUGHTDESK_DATA_DIR"))
         .filter(|d| !d.is_empty())
         .map(PathBuf::from)
 }
 
-/// Debug builds only: THOUGHTDESK_APP_DIR stands in for the app's own folders
+/// Debug builds only: PRAXISDESK_APP_DIR (or legacy THOUGHTDESK_APP_DIR) stands in for the app's own folders
 /// (the install id, the sign-in and other secrets, the backup from before sync,
 /// the WebView's profile), so two scratch copies can run on one computer as two
 /// computers would, apart from each other and from the installed app. Release
 /// builds never read it.
 #[cfg(debug_assertions)]
 pub(crate) fn test_app_dir() -> Option<PathBuf> {
-    std::env::var_os("THOUGHTDESK_APP_DIR")
+    std::env::var_os("PRAXISDESK_APP_DIR")
+        .or_else(|| std::env::var_os("THOUGHTDESK_APP_DIR"))
         .filter(|d| !d.is_empty())
         .map(PathBuf::from)
 }
@@ -78,7 +80,7 @@ fn main() {
     if let Some(dir) = test_app_dir() {
         // Its own app folder with the installed app's notes would mix the two.
         if custom_data_dir().is_none() {
-            eprintln!("THOUGHTDESK_APP_DIR is set without THOUGHTDESK_DATA_DIR: refusing to start.");
+            eprintln!("PRAXISDESK_APP_DIR is set without PRAXISDESK_DATA_DIR: refusing to start.");
             std::process::exit(2);
         }
         // WebView2 reads this before the app's own choice of profile folder.
@@ -93,7 +95,7 @@ fn main() {
     // view onto the same database. A custom data folder is a separate
     // workspace, so it may run alongside.
     //
-    // This is also where a thoughtdesk:// link arrives on Windows and Linux:
+    // This is also where a praxisdesk:// link arrives on Windows and Linux:
     // the system starts the app again with the link as its argument, and that
     // launch lands here. Any website can open such a link, so whatever it
     // says the window comes forward, and the only other thing a link can do
@@ -129,7 +131,7 @@ fn main() {
     }
 
     builder
-        // The thoughtdesk:// scheme (tauri.conf.json), which the installers
+        // The praxisdesk:// scheme (tauri.conf.json), which the installers
         // register so the page after signing in can link back to the app
         // (auth.rs) and the website's "Get Pro" can open the sheet about Pro
         // (link.rs). On macOS the system brings the app forward by itself. The
@@ -172,7 +174,7 @@ fn main() {
                 None => location::resolve(&default_dir),
             };
             // Backups stay in the app's own folder, whatever folder the notes are in
-            // (it may be on a cloud drive). THOUGHTDESK_DATA_DIR keeps everything
+            // (it may be on a cloud drive). PRAXISDESK_DATA_DIR keeps everything
             // of a portable or scratch copy together, apart from the installed app's.
             let backups_dir = if place.from_env { &place.dir } else { &place.default_dir }.join(backups::FOLDER);
             // A restore asked for before this start, done before the database opens.
@@ -347,5 +349,5 @@ fn main() {
             commands::sync_file_done,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Thought Desk");
+        .expect("error while running Praxis Desk");
 }

@@ -1,4 +1,4 @@
-# Translating Thought Desk
+# Translating Praxis Desk
 
 The interface's text lives in `src/locales/<language>/<area>.json`, one file per area of the app (`shell.json` for the sidebar and title bar, `dbTable.json` for database tables, and so on). English (`src/locales/en`) is complete. Every other language falls back to English message by message, so a translation can be done one area at a time and still be useful.
 

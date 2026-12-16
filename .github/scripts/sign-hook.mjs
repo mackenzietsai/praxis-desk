@@ -25,8 +25,8 @@ if (!file || !fs.existsSync(file) || (mode !== 'out' && mode !== 'in') || !dir) 
 const name = path.basename(file);
 // NSIS hands over the uninstaller under a temporary name, so it's the file
 // that's none of the others.
-const kind = /\.dll$/i.test(name) ? 'plugin' : /-setup\.exe$/i.test(name) ? 'installer' : name === 'thought-desk.exe' ? 'app' : 'uninstaller';
-const as = { app: 'thought-desk.exe', uninstaller: 'uninstall.exe' }[kind];
+const kind = /\.dll$/i.test(name) ? 'plugin' : /-setup\.exe$/i.test(name) ? 'installer' : name === 'praxis-desk.exe' ? 'app' : 'uninstaller';
+const as = { app: 'praxis-desk.exe', uninstaller: 'uninstall.exe' }[kind];
 
 if (!as) {
   console.error(`sign-hook: ${kind} ${name} left as it is`);

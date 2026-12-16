@@ -99,10 +99,10 @@ try {
     ({ pages, planner, prefs, model }) => {
       window.__assistantBeta = true;
       window.__assistantUrl = model;
-      if (localStorage.getItem('thoughtdesk.devmock.v2')) return;
-      localStorage.setItem('thoughtdesk.devmock.v2', JSON.stringify(pages));
-      localStorage.setItem('thoughtdesk.devmock.planner.v1', JSON.stringify(planner));
-      localStorage.setItem('thoughtdesk.prefs.v1', JSON.stringify(prefs));
+      if (localStorage.getItem('praxisdesk.devmock.v2')) return;
+      localStorage.setItem('praxisdesk.devmock.v2', JSON.stringify(pages));
+      localStorage.setItem('praxisdesk.devmock.planner.v1', JSON.stringify(planner));
+      localStorage.setItem('praxisdesk.prefs.v1', JSON.stringify(prefs));
     },
     { pages, planner, model: MODEL, prefs: { theme: THEME, name: 'Maya', welcomed: true, calendarMode: 'week', sidebarHidden: { friends: true, tags: true, cowork: true }, assistantOn: true, assistantOpen: true, assistantWidth: 400 } },
   );

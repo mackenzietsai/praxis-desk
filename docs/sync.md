@@ -302,7 +302,7 @@ every 30 s while typing), when `sync_has_changes` says so (asked every 5 s while
 | `sync_vault_open` | `account` | `bool`: the key was there and is now in memory |
 | `sync_vault_forget` | `account` | |
 | `sync_status` | | `{ enabled, account, ready, cursor, wrappedKey }` |
-| `sync_turn_on` | `account, joining, wrappedKey` | Backs up (`VACUUM INTO` `thoughtdesk-before-sync.db` in the notes folder), removes an untouched "Getting started" if `joining`, stamps everything |
+| `sync_turn_on` | `account, joining, wrappedKey` | Backs up (`VACUUM INTO` `praxisdesk-before-sync.db` in the notes folder), removes an untouched "Getting started" if `joining`, stamps everything |
 | `sync_mark_ready` | | The first whole cycle is done |
 | `sync_turn_off` | | Forgets all sync state, the notes stay |
 | `sync_ingest` | `items: [{ seq, key, kind, data }], cursor` | `{ skipped }`. An envelope from a newer format fails the whole call, and the cursor doesn't move |

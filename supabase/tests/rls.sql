@@ -63,7 +63,7 @@ $$;
 -- The claims of a Clerk session token for `who` from the development
 -- instance, with `extra` added or overriding. (The development instance is
 -- trusted only for ids in private.dev_accounts: Ana, Ben and Cat are listed
--- below. Production tokens add '{"iss": "https://clerk.thoughtdesk.org"}'.)
+-- below. Production tokens add '{"iss": "https://clerk.praxisdesk.org"}'.)
 create function pg_temp.token(who text, extra jsonb default '{}') returns text
 language sql immutable as $$
   select (jsonb_build_object(
@@ -263,11 +263,11 @@ begin
   perform pg_temp.ok(not exists (select 1 from public.find_profile('ana')), 'nor look anyone up');
 
   -- A production token needs no listing.
-  perform set_config('request.jwt.claims', pg_temp.token('dan', '{"iss": "https://clerk.thoughtdesk.org"}'), true);
+  perform set_config('request.jwt.claims', pg_temp.token('dan', '{"iss": "https://clerk.praxisdesk.org"}'), true);
   perform pg_temp.ok((select private.me()) = pg_temp.uid('dan'), 'a production token works without being listed');
   perform pg_temp.ok((select id from public.ensure_profile()) = pg_temp.uid('dan'), 'and makes a profile');
   -- A pending production session still counts for nothing.
-  perform set_config('request.jwt.claims', pg_temp.token('dan', '{"iss": "https://clerk.thoughtdesk.org", "sts": "pending"}'), true);
+  perform set_config('request.jwt.claims', pg_temp.token('dan', '{"iss": "https://clerk.praxisdesk.org", "sts": "pending"}'), true);
   perform pg_temp.ok((select private.me()) is null, 'a pending production session is signed out');
 end;
 $$;

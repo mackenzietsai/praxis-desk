@@ -182,7 +182,7 @@ async function setup(page: Page, box = newBox(), { on = false, flag = true, live
       if (flag) w.__syncBeta = true;
       w.__syncUrl = location.origin + '/__mail';
       if (!live) w.__syncNoLive = true;
-      const KEY = 'thoughtdesk.devmock.sync';
+      const KEY = 'praxisdesk.devmock.sync';
       if (on && !localStorage.getItem(KEY)) {
         localStorage.setItem(KEY, JSON.stringify({ enabled: true, account: id, ready: true, cursor: 0, wrappedKey: wrapped, unreadable: 0, backup }));
         localStorage.setItem(KEY + '.open', JSON.stringify([id]));
@@ -445,7 +445,7 @@ test.describe('what it says about itself', () => {
     ['syncing', 'Syncing…'],
     ['offline', 'Offline, will catch up'],
     ['paused-clock', "Your computer's clock is off"],
-    ['needs-update', 'Update Thought Desk to keep syncing'],
+    ['needs-update', 'Update Praxis Desk to keep syncing'],
     ['full', 'Sync storage is full'],
     ['error', 'Sync hit a problem and will try again'],
     ['signed-out', 'Sign in again to keep syncing'],
@@ -492,7 +492,7 @@ test.describe('what it says about itself', () => {
     await setup(page, newBox({ wrappedKey: WRAPPED, format: 2 }), { on: true });
     await start(page);
     await openAccount(page);
-    await expect(settings(page).getByText('Update Thought Desk to keep syncing', { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(settings(page).getByText('Update Praxis Desk to keep syncing', { exact: true })).toBeVisible({ timeout: 15_000 });
   });
 
   test('offline is a status, never a toast', async ({ page, errors }) => {
@@ -551,7 +551,7 @@ test.describe("the nav row's sync status", () => {
   test('nothing while sync is off, and the app’s name stays just its name', async ({ page }) => {
     await setup(page);
     await start(page);
-    await expect(page.locator('.sidebar .brand')).toHaveText('Thought Desk');
+    await expect(page.locator('.sidebar .brand')).toHaveText('Praxis Desk');
     await expect(region(page)).toHaveCount(1);
     await expect(glyph(page)).toHaveCount(0);
     await expect(region(page)).toHaveText('');
@@ -581,7 +581,7 @@ test.describe("the nav row's sync status", () => {
       ['offline', 'clock', 'Offline, will catch up', null],
       ['paused-clock', 'clock', "Your computer's clock is off", null],
       ['full', 'full', 'Sync storage is full', null],
-      ['needs-update', 'attention', 'Update Thought Desk to keep syncing', null],
+      ['needs-update', 'attention', 'Update Praxis Desk to keep syncing', null],
       ['copy-gone', 'attention', 'The synced copy was deleted', 'The synced copy was deleted. Your notes here are safe. Turn sync off and on again to start a new one.'],
       ['signed-out', 'attention', 'Sign in again to keep syncing', null],
       ['error', 'attention', 'Sync hit a problem and will try again', null],
@@ -598,7 +598,7 @@ test.describe("the nav row's sync status", () => {
       if (tip) await expect(glyph(page), what).toHaveAttribute('data-tip', tip);
       else await expect(glyph(page), what).not.toHaveAttribute('data-tip');
       await expect(page.locator('.sidebar [data-sync-glyph]'), 'the sidebar shows nothing of it').toHaveCount(0);
-      await expect(page.locator('.sidebar .brand')).toHaveText('Thought Desk');
+      await expect(page.locator('.sidebar .brand')).toHaveText('Praxis Desk');
     }
     // Back up to date: when it last got through is in the tooltip.
     await setStatus(page, 'idle', { lastSynced: Date.now() });
@@ -1067,7 +1067,7 @@ test.describe('recovering without losing what was edited here', () => {
     const { box } = await setup(page, newBox({ wrappedKey: WRAPPED, format: 2 }), { on: true });
     await start(page);
     await openAccount(page);
-    await expect(settings(page).getByText('Update Thought Desk to keep syncing', { exact: true })).toBeVisible(LONG);
+    await expect(settings(page).getByText('Update Praxis Desk to keep syncing', { exact: true })).toBeVisible(LONG);
     await queue(page);
     const asked = box.requests;
     await requestEngine(page);

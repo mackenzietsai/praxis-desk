@@ -2,8 +2,8 @@
 
 The database is ready: tables, rules and tests (see [README.md](README.md)). Clerk signs people in; Supabase keeps profiles, friends and invites, and trusts the tokens Clerk issues. The steps below need your accounts, so they're yours unless they say **Done**. The app works without them, except for signing in.
 
-- Clerk application: **Thought Desk**, development instance `smiling-sunbird-3571.clerk.accounts.dev`.
-- Supabase project: **thought-desk-europe**, `https://nbzojbfkkpeisitbkwpg.supabase.co`.
+- Clerk application: **Praxis Desk**, development instance `smiling-sunbird-3571.clerk.accounts.dev`.
+- Supabase project: **praxis-desk-europe**, `https://nbzojbfkkpeisitbkwpg.supabase.co`.
 
 ## 1. Clerk
 
@@ -37,7 +37,7 @@ insert into private.dev_accounts (user_id) values ('user_2abc…');
 -- and to stop: delete from private.dev_accounts where user_id = 'user_2abc…';
 ```
 
-Production tokens (`https://clerk.thoughtdesk.org`) need no listing. The stricter alternative: remove the development domain from **Third-Party Auth** in the dashboard. Then the database refuses development tokens whatever the list says, and developing against this project ends (use a separate Supabase project for development instead).
+Production tokens (`https://clerk.praxisdesk.org`) need no listing. The stricter alternative: remove the development domain from **Third-Party Auth** in the dashboard. Then the database refuses development tokens whatever the list says, and developing against this project ends (use a separate Supabase project for development instead).
 
 ## 3. Google and GitHub
 
@@ -51,17 +51,17 @@ Production tokens (`https://clerk.thoughtdesk.org`) need no listing. The stricte
 
 Clerk's development instance is for development: it's marked as such, and anyone can sign up on it with test addresses. Before releasing accounts:
 
-1. **A production instance** for thoughtdesk.org (the Clerk connection can create it). Add the DNS records it lists in Cloudflare, for `clerk.thoughtdesk.org` and its email, with the proxy off (DNS only).
+1. **A production instance** for praxisdesk.org (the Clerk connection can create it). Add the DNS records it lists in Cloudflare, for `clerk.praxisdesk.org` and its email, with the proxy off (DNS only).
 2. **Its settings**, as in step 1: the same session token claims, passwords off, throwaway domains blocked, the Native API on. Allowed origins: just `["http://tauri.localhost"]`, set with the production secret key (`sk_live_…`). Under **Native applications**, add `http://127.0.0.1:47823/auth/callback` to the allowlist for SSO redirects. Production takes it (checked on 2026-10-25): it sends Google and GitHub sign-ins back to exactly that address, refuses any other port, and takes signed-in requests only from `http://tauri.localhost`.
-3. **Google:** in your Google OAuth client, add `https://clerk.thoughtdesk.org/v1/oauth_callback` under **Authorized redirect URIs**, and put the client ID and secret in Clerk production's Google settings.
-4. **GitHub:** an OAuth app has only one callback, so make a second one for production, with the callback `https://clerk.thoughtdesk.org/v1/oauth_callback`, and put its ID and secret in Clerk production's GitHub settings.
-5. **Supabase:** add Clerk again under **Third-Party Auth**, with the domain `https://clerk.thoughtdesk.org`. The development instance stays trusted for the accounts in `private.dev_accounts` only; once nobody develops against this project any more, remove its domain there too, empty the table, and take it out of `private.me()` (in a new migration) and from the relay's `CLERK_ISSUERS`.
+3. **Google:** in your Google OAuth client, add `https://clerk.praxisdesk.org/v1/oauth_callback` under **Authorized redirect URIs**, and put the client ID and secret in Clerk production's Google settings.
+4. **GitHub:** an OAuth app has only one callback, so make a second one for production, with the callback `https://clerk.praxisdesk.org/v1/oauth_callback`, and put its ID and secret in Clerk production's GitHub settings.
+5. **Supabase:** add Clerk again under **Third-Party Auth**, with the domain `https://clerk.praxisdesk.org`. The development instance stays trusted for the accounts in `private.dev_accounts` only; once nobody develops against this project any more, remove its domain there too, empty the table, and take it out of `private.me()` (in a new migration) and from the relay's `CLERK_ISSUERS`.
 6. **The app:** done. Release builds (`npm run build`, `npm run bundle`) use the production key (`pk_live_…`), and development builds (`npm run dev`, `npm run app`) the development one; `VITE_CLERK_KEY` overrides either (`src/lib/cloud/clerk.ts`).
 7. **How long a sign-in lasts:** done. Production is on Clerk Pro, and a sign-in lasts 90 days (**Configure** → **Sessions** → maximum lifetime), then people sign in again; signing out ends it at once. Development keeps a week.
 
 ## 6. The relay for writing together (Cloudflare)
 
-Done: the relay runs at relay.thoughtdesk.org. Deploy it again after a change to `server/` (moving to Clerk is one: the deployed relay still checks Supabase's tokens):
+Done: the relay runs at relay.praxisdesk.org. Deploy it again after a change to `server/` (moving to Clerk is one: the deployed relay still checks Supabase's tokens):
 
 ```bash
 cd server

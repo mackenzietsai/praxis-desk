@@ -2,7 +2,7 @@
   "name": "praxis-desk",
   "private": true,
   "version": "0.10.2",
-  "description": "Praxis Desk — a local-first, Markdown-backed Notion-style workspace (forked from Thought Desk)",
+  "description": "Praxis Desk — a local-first, Markdown-backed Notion-style workspace",
   "license": "AGPL-3.0-or-later",
   "repository": {
     "type": "git",

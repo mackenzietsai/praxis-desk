@@ -13,7 +13,7 @@ test('the toggle switches the price, the state and the Pro link', async ({ page 
   const pro = page.locator('.plan.pro');
   await expect(monthly).toHaveAttribute('aria-pressed', 'true');
   await expect(pro).toContainText('$9.99');
-  await expect(pro.getByRole('link', { name: /Get Pro/ })).toHaveAttribute('href', 'thoughtdesk://pro?cadence=monthly');
+  await expect(pro.getByRole('link', { name: /Get Pro/ })).toHaveAttribute('href', 'praxisdesk://pro?cadence=monthly');
   await expect(page.getByText('(save 34%)')).toBeVisible();
 
   await annual.click();
@@ -22,7 +22,7 @@ test('the toggle switches the price, the state and the Pro link', async ({ page 
   await expect(pro).toContainText('$79');
   await expect(pro).toContainText('about $6.58 a month');
   await expect(pro.locator('[data-cadence="monthly"]')).toBeHidden();
-  await expect(pro.getByRole('link', { name: /Get Pro/ })).toHaveAttribute('href', 'thoughtdesk://pro?cadence=yearly');
+  await expect(pro.getByRole('link', { name: /Get Pro/ })).toHaveAttribute('href', 'praxisdesk://pro?cadence=yearly');
   await expect(page).toHaveURL(/\?cadence=yearly/);
 
   await monthly.click();

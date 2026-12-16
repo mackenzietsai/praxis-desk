@@ -101,18 +101,42 @@ fn exe_sibling(name: &str) -> PathBuf {
 }
 
 fn icloud_app() -> PathBuf {
-    std::env::var_os("THOUGHTDESK_ICLOUD_APP")
+    std::env::var_os("PRAXISDESK_ICLOUD_APP")
+        .or_else(|| std::env::var_os("THOUGHTDESK_ICLOUD_APP"))
         .map(PathBuf::from)
-        .unwrap_or_else(|| exe_sibling("ThoughtDeskCalendarSync.app"))
+        .unwrap_or_else(|| {
+            let primary = exe_sibling("PraxisDeskCalendarSync.app");
+            if primary.exists() {
+                return primary;
+            }
+            let legacy = exe_sibling("ThoughtDeskCalendarSync.app");
+            if legacy.exists() {
+                legacy
+            } else {
+                primary
+            }
+        })
 }
 
 fn icloud_bin() -> PathBuf {
-    std::env::var_os("THOUGHTDESK_ICLOUD_BIN")
+    std::env::var_os("PRAXISDESK_ICLOUD_BIN")
+        .or_else(|| std::env::var_os("THOUGHTDESK_ICLOUD_BIN"))
         .map(PathBuf::from)
-        .unwrap_or_else(|| exe_sibling("td-icloud-cal"))
+        .unwrap_or_else(|| {
+            let primary = exe_sibling("pd-icloud-cal");
+            if primary.exists() {
+                return primary;
+            }
+            let legacy = exe_sibling("td-icloud-cal");
+            if legacy.exists() {
+                legacy
+            } else {
+                primary
+            }
+        })
 }
 
-/// Runs td-icloud-cal via LaunchServices (`ThoughtDeskCalendarSync.app`) so macOS TCC
+/// Runs pd-icloud-cal via LaunchServices (`PraxisDeskCalendarSync.app`, falling back to legacy `ThoughtDeskCalendarSync.app`) so macOS TCC
 /// attributes kTCCServiceCalendar to our own Info.plist bundle instead of a parent IDE/daemon.
 fn run_icloud_cal(args: &[&str]) -> Result<Vec<u8>, String> {
     let app = icloud_app();
@@ -126,8 +150,8 @@ fn run_icloud_cal(args: &[&str]) -> Result<Vec<u8>, String> {
                 .unwrap_or(0)
         );
         let tmp_dir = std::env::temp_dir();
-        let out_path = tmp_dir.join(format!("td_cal_out_{}.json", nonce));
-        let err_path = tmp_dir.join(format!("td_cal_err_{}.json", nonce));
+        let out_path = tmp_dir.join(format!("pd_cal_out_{}.json", nonce));
+        let err_path = tmp_dir.join(format!("pd_cal_err_{}.json", nonce));
         let mut cmd = Command::new("/usr/bin/open");
         cmd.args([
             "-W",
@@ -144,7 +168,7 @@ fn run_icloud_cal(args: &[&str]) -> Result<Vec<u8>, String> {
         cmd.args(args);
         let status = cmd
             .status()
-            .map_err(|e| format!("Failed to launch ThoughtDeskCalendarSync.app: {}", e))?;
+            .map_err(|e| format!("Failed to launch {}: {}", app.display(), e))?;
         let stdout = std::fs::read(&out_path).unwrap_or_default();
         let stderr = std::fs::read_to_string(&err_path).unwrap_or_default();
         let _ = std::fs::remove_file(&out_path);
@@ -152,7 +176,7 @@ fn run_icloud_cal(args: &[&str]) -> Result<Vec<u8>, String> {
         let err_trim = stderr.trim();
         if !status.success() || (stdout.is_empty() && !err_trim.is_empty()) {
             return Err(if err_trim.is_empty() {
-                "ThoughtDeskCalendarSync.app failed".into()
+                "PraxisDeskCalendarSync.app failed".into()
             } else {
                 err_trim.to_string()
             });

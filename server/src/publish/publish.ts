@@ -45,7 +45,7 @@ import { missingHtml, pageHtml, STYLE } from './template';
 export interface PublishEnv extends PlanEnv {
   /** The published pages' bucket. What is in it is public. Absent until publishing is set up. */
   PUBLISHED?: R2Bucket;
-  /** Where published pages are read, e.g. https://pages.thoughtdesk.org. Unset: nothing is published or served. */
+  /** Where published pages are read, e.g. https://pages.praxisdesk.org. Unset: nothing is published or served. */
   PAGES_ORIGIN?: string;
   /** "everyone" once publishing is open. Anything else, or nothing, means testers only. */
   PUBLISH_ACCESS?: string;
@@ -570,7 +570,7 @@ export async function handlePublished(request: Request, env: PublishEnv): Promis
   if (request.method !== 'GET' && request.method !== 'HEAD') return served(null, 405, 'text/plain', 'no-store', { Allow: 'GET, HEAD' });
 
   const path = new URL(request.url).pathname;
-  if (path === '/') return Response.redirect('https://thoughtdesk.org/', 302);
+  if (path === '/') return Response.redirect('https://praxisdesk.org/', 302);
   if (path === '/style.css') return served(STYLE, 200, 'text/css; charset=utf-8', 'public, max-age=3600');
   if (path === '/robots.txt') return served('User-agent: *\nDisallow: /\n', 200, 'text/plain; charset=utf-8', 'public, max-age=3600');
 

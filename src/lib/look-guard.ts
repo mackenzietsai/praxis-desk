@@ -18,9 +18,9 @@ export type LinuxLooks = { viewTransitions: boolean; why: string | null };
 export const linux: LinuxLooks | undefined = (window as { __TD_LINUX_LOOKS__?: LinuxLooks }).__TD_LINUX_LOOKS__;
 
 /** A look change is under way (written just before it, gone once it has painted). */
-export const MARK = 'thoughtdesk.lookChanging';
+export const MARK = 'praxisdesk.lookChanging';
 /** This computer changes its look without View Transitions. */
-export const PLAIN = 'thoughtdesk.plainLooks';
+export const PLAIN = 'praxisdesk.plainLooks';
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 

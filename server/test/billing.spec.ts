@@ -267,7 +267,7 @@ describe('checkout', () => {
     expect(made).toHaveLength(1);
     expect(made[0].method).toBe('POST');
     expect(made[0].headers.get('authorization')).toBe('Bearer polar_test');
-    expect(made[0].body).toMatchObject({ products: [PRO], external_customer_id: sub, success_url: 'https://thoughtdesk.org/pro/welcome', customer_email: 'me@example.com' });
+    expect(made[0].body).toMatchObject({ products: [PRO], external_customer_id: sub, success_url: 'https://praxisdesk.org/pro/welcome', customer_email: 'me@example.com' });
     // What was agreed to, and when, goes with the purchase.
     expect(made[0].body?.metadata.terms_version).toBe(TERMS);
     expect(Math.abs(Date.parse(made[0].body?.metadata.terms_accepted_at) - Date.now())).toBeLessThan(60_000);

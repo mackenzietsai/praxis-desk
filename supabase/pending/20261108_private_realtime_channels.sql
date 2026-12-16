@@ -1,7 +1,7 @@
 -- PENDING: private Realtime channels. NOT in migrations/ on purpose, so
 -- `supabase db push` cannot apply it by accident.
 --
--- Apply ONLY once a production Clerk token (iss https://clerk.thoughtdesk.org)
+-- Apply ONLY once a production Clerk token (iss https://clerk.praxisdesk.org)
 -- has been verified to join a private Realtime channel: supabase/realtime#1791
 -- reports Realtime failing to verify tokens from Clerk custom domains, and
 -- the app's earlier notes say the same. Test it first, e.g. by running the

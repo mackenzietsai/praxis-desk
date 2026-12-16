@@ -196,7 +196,7 @@ test('the sponsor goal on Home opens the Sponsors page, and stays closed once cl
   await sidebar(page).getByRole('button', { name: 'Home' }).click();
   const card = page.locator('.home').getByRole('group', { name: 'Sponsor goal' });
   const usd = (n: number) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
-  await expect(card).toContainText('Thought Desk on your phone');
+  await expect(card).toContainText('Praxis Desk on your phone');
   await expect(card.getByRole('progressbar')).toHaveAttribute('aria-valuetext', `${usd(goal.raised)} of ${usd(goal.target)}`);
 
   await card.getByRole('button', { name: 'Sponsor', exact: true }).click();

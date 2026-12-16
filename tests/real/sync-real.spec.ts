@@ -71,7 +71,7 @@ async function connect(name: 'A' | 'B', port: number): Promise<Win> {
     w.__syncUrl = relay;
     // A first start: past the welcome screen and the storage pop-up, in the light theme.
     // The app may have saved its prefs already, on the start before this script was there.
-    const KEY = 'thoughtdesk.prefs.v1';
+    const KEY = 'praxisdesk.prefs.v1';
     let prefs: Record<string, unknown> = {};
     try {
       prefs = JSON.parse(localStorage.getItem(KEY) ?? '{}');

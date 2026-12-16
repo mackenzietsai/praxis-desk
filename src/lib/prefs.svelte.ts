@@ -137,7 +137,8 @@ function localeWeekStart(): WeekStart {
   return navigator.language === 'en-US' ? 0 : 1;
 }
 
-const KEY = 'thoughtdesk.prefs.v1';
+const KEY = 'praxisdesk.prefs.v1';
+const LEGACY_KEY = 'thoughtdesk.prefs.v1';
 
 const defaults: Stored = {
   theme: 'system',
@@ -193,7 +194,11 @@ const defaults: Stored = {
 
 function read(): Stored {
   try {
-    const raw = localStorage.getItem(KEY);
+    let raw = localStorage.getItem(KEY);
+    if (!raw) {
+      raw = localStorage.getItem(LEGACY_KEY);
+      if (raw) localStorage.setItem(KEY, raw);
+    }
     if (raw) {
       const parsed = JSON.parse(raw);
       const stored = { ...defaults, ...parsed } as Stored;

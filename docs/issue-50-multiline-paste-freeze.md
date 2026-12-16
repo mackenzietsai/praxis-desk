@@ -1,6 +1,6 @@
 # Issue #50: the app freezes when multi-line text is pasted into a page
 
-[Issue #50](https://github.com/kusule1351-hue/thought-desk/issues/50), reported against `Thought.Desk_0.8.4_amd64.AppImage`.
+[Issue #50](https://github.com/mackenzietsai/praxis-desk/issues/50), reported against `Praxis.Desk_0.8.4_amd64.AppImage`.
 
 ## Summary
 

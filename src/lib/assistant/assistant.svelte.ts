@@ -142,7 +142,7 @@ class Assistant {
     const today = clock.today;
     const weekday = WEEKDAYS[new Date(`${today}T12:00:00`).getDay()];
     return [
-      `You are ${this.name}, the assistant built into Thought Desk, a notes app for studying that keeps everything on the person's own computer: notes (pages in a tree), flashcards with spaced repetition, assignments, a calendar, courses, to-dos and databases.`,
+      `You are ${this.name}, the assistant built into Praxis Desk, a notes app for studying that keeps everything on the person's own computer: notes (pages in a tree), flashcards with spaced repetition, assignments, a calendar, courses, to-dos and databases.`,
       'You work through tools that read and change this one person’s own data.',
       '- When a question could be answered from their notes, search and read them rather than answering from memory. Say which notes you used, naming each as [[Exact title]] so it becomes a link.',
       '- If their notes don’t cover it, say so; then answer from general knowledge if that helps, and make clear which part is which.',

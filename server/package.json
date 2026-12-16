@@ -1,5 +1,5 @@
 {
-  "name": "thought-desk-cowork",
+  "name": "praxis-desk-cowork",
   "private": true,
   "description": "The relay for live sessions: passes edits between the two people in a session and keeps nothing (a Cloudflare Worker)",
   "license": "AGPL-3.0-or-later",

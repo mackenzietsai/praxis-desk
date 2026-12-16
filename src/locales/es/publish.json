@@ -76,7 +76,7 @@
   "errors": {
     "signedOut": "Inicia sesión para publicar.",
     "closed": "La publicación aún no está abierta para tu cuenta.",
-    "blocked": "La publicación está desactivada para esta cuenta. Escribe a support@thoughtdesk.org si crees que es un error.",
+    "blocked": "La publicación está desactivada para esta cuenta. Escribe a support@praxisdesk.org si crees que es un error.",
     "off": "La publicación no está disponible ahora. Inténtalo más tarde.",
     "tooBig": "Esta página es demasiado grande para publicarla. Su texto y sus imágenes pueden sumar {size} MB.",
     "pictures": "Esta página muestra más de {limit} imágenes. Quita algunas e inténtalo de nuevo.",
@@ -161,7 +161,7 @@
     "errors": {
       "signedOut": "Debes iniciar sesión para compartir un formulario.",
       "closed": "Los formularios en la web aún no están abiertos para tu cuenta.",
-      "blocked": "Los formularios en la web están desactivados para esta cuenta. Escribe a support@thoughtdesk.org si crees que es un error.",
+      "blocked": "Los formularios en la web están desactivados para esta cuenta. Escribe a support@praxisdesk.org si crees que es un error.",
       "off": "Los formularios en la web no están disponibles ahora. Inténtalo más tarde.",
       "busy": "Otro de tus ordenadores está recogiendo respuestas. Inténtalo de nuevo en un momento.",
       "empty": "Este formulario no tiene ninguna pregunta que se pueda hacer en la web.",

@@ -8,10 +8,10 @@
     <parameter name="version" required="true" />
   </parameters>
   <zip-file>
-    <pe-file path="thought-desk.exe" product-name="Thought Desk" product-version="${version}">
+    <pe-file path="praxis-desk.exe" product-name="Praxis Desk" product-version="${version}">
       <authenticode-sign />
     </pe-file>
-    <pe-file path="uninstall.exe" product-name="Thought Desk" product-version="${version}">
+    <pe-file path="uninstall.exe" product-name="Praxis Desk" product-version="${version}">
       <authenticode-sign />
     </pe-file>
   </zip-file>

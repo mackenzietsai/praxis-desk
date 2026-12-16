@@ -4,14 +4,14 @@
 
 # Praxis Desk
 
-**A local-first, Markdown-backed Notion-style workspace and WebUI — forked from [Thought Desk](https://github.com/kusule1351-hue/thought-desk).**
+**A local-first, Markdown-backed Notion-style workspace and WebUI — forked from [Praxis Desk](https://github.com/mackenzietsai/praxis-desk).**
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0--or--later-111111)](LICENSE)
 
 </div>
 
 > **AGPL-3.0 Modification Notice (Section 5(a)):**
-> **Praxis Desk** is a modified derivative of [Thought Desk](https://github.com/kusule1351-hue/thought-desk) (Copyright © Kusule), licensed under the **GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)**. See [LICENSE](LICENSE) for full terms.
+> **Praxis Desk** is a modified derivative of [Praxis Desk](https://github.com/mackenzietsai/praxis-desk) (Copyright © Kusule), licensed under the **GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)**. See [LICENSE](LICENSE) for full terms.
 >
 > **Notable modifications by Mackenzie Tsai (`mackenzietsai`), December 2026:**
 > - **Rust WebUI Server & Markdown Source-of-Truth Engine** (`server-rust/`, `src-tauri/src/web_server.rs`, `src-tauri/src/md_store.rs`): Axum + gzip WebUI server with live filesystem watcher (`notify`) keeping plain `.md` files on disk as the canonical source of truth and SQLite as a derived index.
@@ -26,19 +26,19 @@
 npm install && npm run build
 
 # 2. Build Rust WebUI server
-cd server-rust && cargo build --release --bin thought-desk-web
+cd server-rust && cargo build --release --bin praxis-desk-web
 
 # 3. Run (customize paths via env vars)
 PORT=3230 HOST=127.0.0.1 \
-THOUGHTDESK_MD_DIR="$HOME/.praxis-desk/workspace" \
-THOUGHTDESK_DATA_DIR="$HOME/.praxis-desk/index" \
-THOUGHTDESK_DIST_DIR="./dist" \
-./target/release/thought-desk-web
+PRAXISDESK_MD_DIR="$HOME/.praxis-desk/workspace" \
+PRAXISDESK_DATA_DIR="$HOME/.praxis-desk/index" \
+PRAXISDESK_DIST_DIR="./dist" \
+./target/release/praxis-desk-web
 ```
 
 ---
 
-## Upstream Thought Desk Overview
+## Upstream Praxis Desk Overview
 
 <div align="center">
 
@@ -47,23 +47,23 @@ THOUGHTDESK_DIST_DIR="./dist" \
 A free, local-first notes app for students: pages, assignments, a calendar,<br>
 flashcards and databases, all linked together. Bring a friend onto a page when you want one.
 
-[![Latest release](https://img.shields.io/github/v/release/kusule1351-hue/thought-desk?label=release&color=111111)](https://github.com/kusule1351-hue/thought-desk/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/kusule1351-hue/thought-desk/total?color=111111)](https://github.com/kusule1351-hue/thought-desk/releases)
+[![Latest release](https://img.shields.io/github/v/release/mackenzietsai/praxis-desk?label=release&color=111111)](https://github.com/mackenzietsai/praxis-desk/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/mackenzietsai/praxis-desk/total?color=111111)](https://github.com/mackenzietsai/praxis-desk/releases)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-111111)](LICENSE)
 [![Discord](https://img.shields.io/badge/chat-Discord-5865F2)](https://discord.gg/JEaUHwz5bP)
 [![Sponsor](https://img.shields.io/badge/sponsor-GitHub-111111?logo=githubsponsors&logoColor=ea4aaa)](https://github.com/sponsors/kusule1351-hue)
 
-<a href="https://trendshift.io/repositories/311991?utm_source=trendshift-badge&utm_medium=badge&utm_campaign=badge-trendshift-311991" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/311991/daily?language=Svelte" alt="Thought Desk: #1 Svelte Repository Of The Day on Trendshift" width="250" height="55"/></a>
+<a href="https://trendshift.io/repositories/311991?utm_source=trendshift-badge&utm_medium=badge&utm_campaign=badge-trendshift-311991" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/311991/daily?language=Svelte" alt="Praxis Desk: #1 Svelte Repository Of The Day on Trendshift" width="250" height="55"/></a>
 &nbsp;
-<a href="https://trendshift.io/repositories/311991?utm_source=trendshift-badge&utm_medium=badge&utm_campaign=badge-trendshift-311991" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/311991/weekly?language=Svelte" alt="Thought Desk: #2 Svelte Repository Of The Week on Trendshift" width="250" height="55"/></a>
+<a href="https://trendshift.io/repositories/311991?utm_source=trendshift-badge&utm_medium=badge&utm_campaign=badge-trendshift-311991" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/311991/weekly?language=Svelte" alt="Praxis Desk: #2 Svelte Repository Of The Week on Trendshift" width="250" height="55"/></a>
 
-[**Download for Windows**](https://thoughtdesk.org/download/windows) &nbsp;·&nbsp; [**Mac**](https://thoughtdesk.org/download/mac) &nbsp;·&nbsp; [**Linux**](https://thoughtdesk.org/download/linux) &nbsp;·&nbsp; [thoughtdesk.org](https://thoughtdesk.org)
+[**Download for Windows**](https://praxisdesk.org/download/windows) &nbsp;·&nbsp; [**Mac**](https://praxisdesk.org/download/mac) &nbsp;·&nbsp; [**Linux**](https://praxisdesk.org/download/linux) &nbsp;·&nbsp; [praxisdesk.org](https://praxisdesk.org)
 
-Thought Desk is free and open source. [**❤️ Sponsor it**](https://github.com/sponsors/kusule1351-hue) to help bring it to your phone, with sync.
+Praxis Desk is free and open source. [**❤️ Sponsor it**](https://github.com/sponsors/kusule1351-hue) to help bring it to your phone, with sync.
 
 <br>
 
-<img src=".github/readme/hero.webp" alt="Two Thought Desk windows, one dark and one light, showing the same study plan as two friends write in it together">
+<img src=".github/readme/hero.webp" alt="Two Praxis Desk windows, one dark and one light, showing the same study plan as two friends write in it together">
 
 </div>
 
@@ -128,7 +128,7 @@ Invite a friend to a page and write at the same time, with each other's cursors 
 
 ## Small and fast
 
-| | Thought Desk | A typical Electron notes app |
+| | Praxis Desk | A typical Electron notes app |
 |---|---|---|
 | Download | **under 5 MB** | 80–200 MB |
 | Memory while open | **about 115 MB** | 300–600 MB |
@@ -139,30 +139,30 @@ Built with Rust, Tauri and Svelte on the web view your system already has, inste
 
 | System | Get it |
 |---|---|
-| **Windows 10 and 11** | [Installer](https://thoughtdesk.org/download/windows), under 5 MB. It isn't code-signed yet, so Windows may show "Windows protected your PC": click **More info**, then **Run anyway**. Signing through [SignPath](https://thoughtdesk.org/code-signing) is on its way, and so is a Microsoft Store version. |
-| **macOS** | [Disk image](https://thoughtdesk.org/download/mac) for Apple silicon and Intel, signed and notarized by Apple. |
-| **Linux** | [AppImage](https://thoughtdesk.org/download/linux), or the [.deb](https://thoughtdesk.org/download/linux-deb) for Ubuntu and Debian. |
+| **Windows 10 and 11** | [Installer](https://praxisdesk.org/download/windows), under 5 MB. It isn't code-signed yet, so Windows may show "Windows protected your PC": click **More info**, then **Run anyway**. Signing through [SignPath](https://praxisdesk.org/code-signing) is on its way, and so is a Microsoft Store version. |
+| **macOS** | [Disk image](https://praxisdesk.org/download/mac) for Apple silicon and Intel, signed and notarized by Apple. |
+| **Linux** | [AppImage](https://praxisdesk.org/download/linux), or the [.deb](https://praxisdesk.org/download/linux-deb) for Ubuntu and Debian. |
 
-Thought Desk updates itself: it checks for a new version when it starts, and installs it in one click. Every version is on the [releases page](https://github.com/kusule1351-hue/thought-desk/releases).
+Praxis Desk updates itself: it checks for a new version when it starts, and installs it in one click. Every version is on the [releases page](https://github.com/mackenzietsai/praxis-desk/releases).
 
 ## Build from source
 
 You need Node 20+ and stable Rust (on Windows, the MSVC toolchain).
 
 ```bash
-git clone https://github.com/kusule1351-hue/thought-desk.git
-cd thought-desk
+git clone https://github.com/mackenzietsai/praxis-desk.git
+cd praxis-desk
 npm install
 npm run app     # the desktop app, with hot reload
 ```
 
 Tests, where your notes are stored and how the code is laid out: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-## Support Thought Desk
+## Support Praxis Desk
 
-Thought Desk is free, and made by one person with help from the contributors below. The first goal is **$1,000**, for two things:
+Praxis Desk is free, and made by one person with help from the contributors below. The first goal is **$1,000**, for two things:
 
-- **Thought Desk on your phone:** the tools and app store fees to build and release the iPhone, iPad and Android versions.
+- **Praxis Desk on your phone:** the tools and app store fees to build and release the iPhone, iPad and Android versions.
 - **Sync:** upgrading the backend so your notes stay in step between your computer and your phone.
 
 One-time donations of any size help, and every dollar goes into the app.
@@ -180,16 +180,16 @@ One-time donations of any size help, and every dollar goes into the app.
 </tr>
 </table>
 
-Thank you to everyone who has [contributed](https://github.com/kusule1351-hue/thought-desk/graphs/contributors).
+Thank you to everyone who has [contributed](https://github.com/mackenzietsai/praxis-desk/graphs/contributors).
 
 ## Contributing
 
 Fixes, measurements and ideas are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md); contributors sign a short [Contributor License Agreement](CLA.md) once, on their first pull request. Questions, or just want to talk? Join the [Discord](https://discord.gg/JEaUHwz5bP).
 
-**Want Thought Desk in your language?** Translations are JSON files, one per area of the app, and can be done a bit at a time: [docs/TRANSLATING.md](docs/TRANSLATING.md) shows how.
+**Want Praxis Desk in your language?** Translations are JSON files, one per area of the app, and can be done a bit at a time: [docs/TRANSLATING.md](docs/TRANSLATING.md) shows how.
 
 ## License
 
-Copyright (C) 2026 Kusule. Thought Desk is free software under the [GNU Affero General Public License](LICENSE), version 3 or later: if you distribute a modified version, or let people use one over a network, you must share its source under the same license.
+Copyright (C) 2026 Kusule. Praxis Desk is free software under the [GNU Affero General Public License](LICENSE), version 3 or later: if you distribute a modified version, or let people use one over a network, you must share its source under the same license.
 
-The license covers the code, not the Thought Desk name or logo: forks and redistributed versions need their own name and logo. The interface uses [Inter](https://rsms.me/inter/) by Rasmus Andersson, under the SIL Open Font License 1.1.
+The license covers the code, not the Praxis Desk name or logo: forks and redistributed versions need their own name and logo. The interface uses [Inter](https://rsms.me/inter/) by Rasmus Andersson, under the SIL Open Font License 1.1.

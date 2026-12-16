@@ -27,7 +27,7 @@ export class Stopped extends Error {}
 export function base(): string {
   const test = import.meta.env.DEV ? (window as { __assistantUrl?: string }).__assistantUrl : undefined;
   if (test) return test.replace(/\/$/, '');
-  const host = ((import.meta.env.VITE_COWORK_URL as string | undefined) ?? (import.meta.env.DEV ? 'localhost:8787' : 'relay.thoughtdesk.org')).replace(/^\w+:\/\//, '').replace(/\/$/, '');
+  const host = ((import.meta.env.VITE_COWORK_URL as string | undefined) ?? (import.meta.env.DEV ? 'localhost:8787' : 'relay.praxisdesk.org')).replace(/^\w+:\/\//, '').replace(/\/$/, '');
   const local = /^(localhost|127\.0\.0\.1|\[::1\])(:|$)/.test(host);
   return `${local ? 'http' : 'https'}://${host}`;
 }

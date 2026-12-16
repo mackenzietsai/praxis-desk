@@ -1,14 +1,14 @@
 // The relay for live sessions (see README.md). The top level is PRODUCTION:
-// `npm run deploy` puts it on your Cloudflare account, at relay.thoughtdesk.org
+// `npm run deploy` puts it on your Cloudflare account, at relay.praxisdesk.org
 // (the only relay the app's content security policy allows), trusting only the
 // production Clerk instance. `npm run dev` and `npm run test-relay` run
 // `env.dev` below on localhost, which also trusts the development instance.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "thought-desk-cowork",
+  "name": "praxis-desk-cowork",
   "main": "src/index.ts",
   "compatibility_date": "2026-10-01",
-  "routes": [{ "pattern": "relay.thoughtdesk.org", "custom_domain": true }],
+  "routes": [{ "pattern": "relay.praxisdesk.org", "custom_domain": true }],
   // Only the address above: no second one on workers.dev.
   "workers_dev": false,
   "durable_objects": {
@@ -23,7 +23,7 @@
   // bucket is in Cloudflare's EU jurisdiction, so what it holds is stored and
   // processed in the EU only; a bucket's jurisdiction is set when it is made
   // and can't be changed after.
-  "r2_buckets": [{ "binding": "SYNC_BLOBS", "bucket_name": "thoughtdesk-sync", "jurisdiction": "eu" }],
+  "r2_buckets": [{ "binding": "SYNC_BLOBS", "bucket_name": "praxisdesk-sync", "jurisdiction": "eu" }],
   // SQLite-backed Durable Objects are on the free plan.
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Page"] },
@@ -38,7 +38,7 @@
   "vars": {
     "SUPABASE_URL": "https://nbzojbfkkpeisitbkwpg.supabase.co",
     "SUPABASE_KEY": "sb_publishable_6W6p3hj5pIszsSA36NWUbQ_TXB4YwLD",
-    "CLERK_ISSUERS": "https://clerk.thoughtdesk.org",
+    "CLERK_ISSUERS": "https://clerk.praxisdesk.org",
     // Vaults (small synced items) are kept in the EU, like the bucket (src/region.ts).
     "VAULT_JURISDICTION": "eu",
     "APP_ORIGINS": "http://tauri.localhost,tauri://localhost",
@@ -64,11 +64,11 @@
     "ASSISTANT_DAILY_MICROUSD": "10000000",
     // Pro (src/plan.ts, src/billing.ts): Polar sells it. Nothing can be bought until its key is set
     // (`npx wrangler secret put POLAR_ACCESS_TOKEN`, and POLAR_WEBHOOK_SECRET for its notices).
-    // The product is "Thought Desk Pro" in the Polar organisation; an account on it may cost 3 dollars a month.
+    // The product is "Praxis Desk Pro" in the Polar organisation; an account on it may cost 3 dollars a month.
     "POLAR_API": "https://api.polar.sh",
     "POLAR_PRO_PRODUCTS": "8eaf37f2-04f5-40e2-b6f8-261d8a458e11",
     "POLAR_PRO_YEARLY": "72f8ed0d-54c1-4bf2-9e4b-0fc89bc98aab",
-    "BILLING_RETURN_URL": "https://thoughtdesk.org/pro/welcome",
+    "BILLING_RETURN_URL": "https://praxisdesk.org/pro/welcome",
     "ASSISTANT_PRO_MONTHLY_MICROUSD": "3000000",
     // And at most 50 cents a day, so one day can't use up most of the month ("0": no daily limit).
     // The free plan has no day of its own: its month is small already.
@@ -87,7 +87,7 @@
     // own: `wrangler dev` keeps it in a folder here, and nothing run from this
     // environment can reach the real one.
     "dev": {
-      "name": "thought-desk-cowork-dev",
+      "name": "praxis-desk-cowork-dev",
       "routes": [],
       "workers_dev": false,
       "durable_objects": {
@@ -98,9 +98,9 @@
         ]
       },
       "r2_buckets": [
-        { "binding": "SYNC_BLOBS", "bucket_name": "thoughtdesk-sync-dev" },
+        { "binding": "SYNC_BLOBS", "bucket_name": "praxisdesk-sync-dev" },
         // Share to web (src/publish/publish.ts): what is published from this computer stays in a folder here.
-        { "binding": "PUBLISHED", "bucket_name": "thoughtdesk-published-dev" }
+        { "binding": "PUBLISHED", "bucket_name": "praxisdesk-published-dev" }
       ],
       "migrations": [
         { "tag": "v1", "new_sqlite_classes": ["Page"] },
@@ -123,9 +123,9 @@
         // Polar's sandbox (fake money): its key goes in server/.dev.vars as POLAR_ACCESS_TOKEN.
         "POLAR_API": "https://sandbox-api.polar.sh",
         "POLAR_PRO_PRODUCTS": "15e2bb72-fdda-4ba5-8938-456e0693bee1",
-        // The sandbox's "Thought Desk Pro (yearly)", $79 a year.
+        // The sandbox's "Praxis Desk Pro (yearly)", $79 a year.
         "POLAR_PRO_YEARLY": "07602ef3-05ec-4a62-bbcb-658d5458f401",
-        "BILLING_RETURN_URL": "https://thoughtdesk.org/pro/welcome",
+        "BILLING_RETURN_URL": "https://praxisdesk.org/pro/welcome",
         "ASSISTANT_PRO_MONTHLY_MICROUSD": "3000000",
         "ASSISTANT_PRO_DAILY_MICROUSD": "500000",
         // Published pages are read at this address (a browser finds any name under .localhost on this computer).

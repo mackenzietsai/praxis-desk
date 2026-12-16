@@ -888,7 +888,7 @@ pub struct DataInfo {
     default_dir: String,
     /// The notes are in a folder the user chose.
     chosen_dir: bool,
-    /// THOUGHTDESK_DATA_DIR set the folder, so it can't be changed here.
+    /// PRAXISDESK_DATA_DIR set the folder, so it can't be changed here.
     env_dir: bool,
     /// A chosen folder that wasn't there at start-up.
     missing_dir: Option<String>,
@@ -911,7 +911,9 @@ pub fn data_info(app: AppHandle, db: State<Db>, place: State<Location>) -> Resul
             .map(|m| m.len())
             .unwrap_or(0)
     };
-    let db_bytes = size("thoughtdesk.db") + size("thoughtdesk.db-wal");
+    let db_name = crate::db::resolve_db_name(&db.data_dir);
+    let db_wal = format!("{db_name}-wal");
+    let db_bytes = size(db_name) + size(&db_wal);
     let mut file_bytes = 0;
     if let Ok(entries) = std::fs::read_dir(&db.files_dir) {
         for e in entries.flatten() {
@@ -952,7 +954,7 @@ pub fn data_folder_check(db: State<Db>, dir: String) -> Result<FolderState> {
 #[tauri::command(async)]
 pub fn data_folder_move(db: State<Db>, place: State<Location>, dir: String, open_existing: bool) -> Result<()> {
     if place.from_env {
-        return Err(Error("THOUGHTDESK_DATA_DIR sets where notes are kept".into()));
+        return Err(Error("PRAXISDESK_DATA_DIR sets where notes are kept".into()));
     }
     let dir = PathBuf::from(dir);
     if open_existing {
@@ -970,7 +972,7 @@ pub fn data_folder_move(db: State<Db>, place: State<Location>, dir: String, open
 #[tauri::command(async)]
 pub fn data_folder_reset(db: State<Db>, place: State<Location>) -> Result<()> {
     if place.from_env {
-        return Err(Error("THOUGHTDESK_DATA_DIR sets where notes are kept".into()));
+        return Err(Error("PRAXISDESK_DATA_DIR sets where notes are kept".into()));
     }
     if !crate::location::same_folder(&place.default_dir, &db.data_dir) {
         db.copy_to(&place.default_dir, true)?;

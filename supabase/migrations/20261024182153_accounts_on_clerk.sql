@@ -54,7 +54,7 @@ stable
 set search_path = ''
 as $$
   select auth.jwt() ->> 'sub'
-  where auth.jwt() ->> 'iss' in ('https://smiling-sunbird-3571.clerk.accounts.dev', 'https://clerk.thoughtdesk.org')
+  where auth.jwt() ->> 'iss' in ('https://smiling-sunbird-3571.clerk.accounts.dev', 'https://clerk.praxisdesk.org')
     and coalesce(auth.jwt() ->> 'sts', 'active') <> 'pending';
 $$;
 

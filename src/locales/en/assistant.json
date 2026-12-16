@@ -70,7 +70,7 @@
     "canTitle": "What it can do",
     "can": "Answer from your notes, make notes and flashcards, add assignments and events, and edit notes. It always shows a change and waits for you before making it.",
     "sendsTitle": "What leaves this computer",
-    "sends": "Only what you ask, and the notes it reads for that request, go to the model through Thought Desk’s server and on to Anthropic, which does not train on them and deletes them within 30 days (longer only for what it flags as misuse). Nothing is sent in the background.",
+    "sends": "Only what you ask, and the notes it reads for that request, go to the model through Praxis Desk’s server and on to Anthropic, which does not train on them and deletes them within 30 days (longer only for what it flags as misuse). Nothing is sent in the background.",
     "neverTitle": "What it never does",
     "never": "Delete anything for good, share anything, or touch sync or sign-in.",
     "turnOn": "Turn on",
@@ -166,7 +166,7 @@
     "day": "{name} has answered as much as free accounts can today. It opens again tomorrow.",
     "@day": "{name} is what the person calls the assistant; shown when the free accounts’ shared daily allowance is used up",
     "upgrade": "Upgrade to Pro — $9.99/mo",
-    "@upgrade": "button on the card shown when the assistant’s allowance is used up, for someone on the free plan; opens the sheet about Thought Desk Pro; the price is $9.99 a month, keep it short",
+    "@upgrade": "button on the card shown when the assistant’s allowance is used up, for someone on the free plan; opens the sheet about Praxis Desk Pro; the price is $9.99 a month, keep it short",
     "dismiss": "Dismiss",
     "@dismiss": "quiet button on that card that removes it from the conversation"
   },
@@ -174,7 +174,7 @@
     "title": "Assistant",
     "@title": "name of the assistant’s page in Settings, in the list of pages and as its heading",
     "use": "Use the assistant",
-    "useHint": "Only what you ask, and the notes it reads for that request, are sent through Thought Desk’s server to Anthropic.",
+    "useHint": "Only what you ask, and the notes it reads for that request, are sent through Praxis Desk’s server to Anthropic.",
     "shown": "Show {name} in the title bar and sidebar",
     "@shown": "a switch in the assistant’s page of Settings; {name} is what the person calls the assistant",
     "shownHint": "Turn it back on here at any time.",
@@ -206,9 +206,9 @@
   "@history": "the assistant’s earlier conversations, kept on the person’s own computer: a clock button opens a menu of them",
   "plan": {
     "title": "Plan and allowance",
-    "@title": "heading in Settings over the plan this account is on (free, or the paid Thought Desk Pro) and how much of the assistant’s monthly allowance is left",
+    "@title": "heading in Settings over the plan this account is on (free, or the paid Praxis Desk Pro) and how much of the assistant’s monthly allowance is left",
     "freeHint": "Pro gives the assistant a much larger monthly allowance, and you 10 GB of encrypted sync.",
-    "pro": "Thought Desk Pro",
+    "pro": "Praxis Desk Pro",
     "@pro": "name of the paid plan, shown in Settings as the plan this account is on; a product name, keep it in English",
     "proHint": "A larger monthly allowance for the assistant, and 10 GB of encrypted sync.",
     "renews": "Renews on {date}.",
@@ -225,9 +225,9 @@
     "@cancelHint": "{date} is the last day already paid for, written out for the reader’s language",
     "cancelHintNoDate": "You keep Pro to the end of what you’ve paid for. Nothing more is charged.",
     "cancel": "Cancel Subscription",
-    "cancelTitle": "Cancel Thought Desk Pro?",
+    "cancelTitle": "Cancel Praxis Desk Pro?",
     "cancelConfirm": "Cancel Pro",
-    "@cancelConfirm": "the button in the “Cancel Thought Desk Pro?” dialog that goes ahead and cancels; keep it short, the button is narrow",
+    "@cancelConfirm": "the button in the “Cancel Praxis Desk Pro?” dialog that goes ahead and cancels; keep it short, the button is narrow",
     "cancelMessage": "You keep Pro until {date}, and nothing more is charged. After that the assistant goes back to the free allowance and sync to 1 GB; nothing synced is deleted. You can change your mind before then.",
     "@cancelMessage": "{date} is the last day already paid for, written out for the reader’s language",
     "cancelMessageNoDate": "You keep Pro to the end of what you’ve paid for, and nothing more is charged. After that the assistant goes back to the free allowance and sync to 1 GB; nothing synced is deleted.",
@@ -235,10 +235,10 @@
     "keepLabel": "Changed your mind?",
     "keepHint": "Keep Pro and it renews as before.",
     "keep": "Keep Pro",
-    "@keep": "button that takes a cancellation back; also the way out of the “Cancel Thought Desk Pro?” dialog",
+    "@keep": "button that takes a cancellation back; also the way out of the “Cancel Praxis Desk Pro?” dialog",
     "rowFree": "Free",
     "rowPro": "Pro",
-    "@rowFree": "the plan this account is on, as one word in a row of Settings (the other is the paid Thought Desk Pro)",
+    "@rowFree": "the plan this account is on, as one word in a row of Settings (the other is the paid Praxis Desk Pro)",
     "estimate": "Roughly {total} questions a month · about {left} left this month",
     "@estimate": "the assistant’s allowance in Settings, said as a number of questions; {total} is about how many a month, {left} about how many are left; both are rounded numbers, already written out",
     "estimateNone": "Roughly {total} questions a month · none left this month",
@@ -249,14 +249,14 @@
     "meter": "Allowance used this month",
     "@meter": "accessible name of the thin bar in Settings showing how much of the month’s assistant allowance is used",
     "priceMonthly": "$9.99 a month",
-    "@priceMonthly": "the price of Thought Desk Pro, in a card in Settings; keep the amount",
+    "@priceMonthly": "the price of Praxis Desk Pro, in a card in Settings; keep the amount",
     "priceBoth": "$9.99 a month or $79 a year (save 34%)",
-    "@priceBoth": "the prices of Thought Desk Pro, in a card in Settings, when it can be paid monthly or yearly; keep the amounts",
+    "@priceBoth": "the prices of Praxis Desk Pro, in a card in Settings, when it can be paid monthly or yearly; keep the amounts",
     "benefit": "About thirty times the questions, every month, and 10 GB of encrypted sync.",
-    "@benefit": "one line in a card offering Thought Desk Pro: it has about thirty times the free plan’s allowance, and 10 GB of encrypted sync storage instead of the free plan’s 1 GB",
-    "@rowPro": "the plan this account is on, as one word in a row of Settings (the other is Free); the paid plan is called Thought Desk Pro"
+    "@benefit": "one line in a card offering Praxis Desk Pro: it has about thirty times the free plan’s allowance, and 10 GB of encrypted sync storage instead of the free plan’s 1 GB",
+    "@rowPro": "the plan this account is on, as one word in a row of Settings (the other is Free); the paid plan is called Praxis Desk Pro"
   },
-  "@plan": "the paid plan (Thought Desk Pro) in the assistant’s page of Settings, and the card in the conversation when the month’s allowance is used up; Polar is the company that takes the payment, keep its name",
+  "@plan": "the paid plan (Praxis Desk Pro) in the assistant’s page of Settings, and the card in the conversation when the month’s allowance is used up; Polar is the company that takes the payment, keep its name",
   "pro": {
     "lead": "A much larger monthly allowance for the assistant, and 10 GB of encrypted sync.",
     "billed": "Paid every month until you cancel. Any tax is added on the next page, before you pay.",
@@ -277,7 +277,7 @@
     "@cadence": "accessible name of the two-way choice on the Pro sheet: monthly or yearly",
     "monthly": "Monthly · $9.99",
     "yearly": "Yearly · $79 (save 34%)",
-    "@yearly": "the choice of paying for Thought Desk Pro once a year; keep the amount and the 34% saving"
+    "@yearly": "the choice of paying for Praxis Desk Pro once a year; keep the amount and the 34% saving"
   },
-  "@pro": "the sheet shown before paying for Thought Desk Pro: what it is, how it is paid for and cancelled, and agreeing to the terms; Polar is the company that takes the payment, keep its name"
+  "@pro": "the sheet shown before paying for Praxis Desk Pro: what it is, how it is paid for and cancelled, and agreeing to the terms; Polar is the company that takes the payment, keep its name"
 }

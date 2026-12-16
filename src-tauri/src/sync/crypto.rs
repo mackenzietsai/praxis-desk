@@ -42,7 +42,7 @@ pub enum CryptoError {
 impl fmt::Display for CryptoError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            CryptoError::NewerFormat => "Update Thought Desk to keep syncing",
+            CryptoError::NewerFormat => "Update Praxis Desk to keep syncing",
             CryptoError::Tampered => "Synced data was damaged or changed, so it was ignored",
             CryptoError::BadRecoveryKey => "That recovery key isn't right. Check it and try again",
         })
@@ -431,7 +431,7 @@ mod tests {
         sealed[0] = 2;
         let err = open(&k, "r", "key", &sealed).unwrap_err();
         assert_eq!(err, CryptoError::NewerFormat);
-        assert_eq!(err.to_string(), "Update Thought Desk to keep syncing");
+        assert_eq!(err.to_string(), "Update Praxis Desk to keep syncing");
         sealed[0] = 0;
         assert_eq!(open(&k, "r", "key", &sealed), Err(CryptoError::NewerFormat));
         sealed.truncate(1);

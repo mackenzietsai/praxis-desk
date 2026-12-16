@@ -1,6 +1,6 @@
 -- Accounts, friends, presence and live co-editing sessions.
 --
--- Thought Desk is local-first: notes never come here. This schema holds only
+-- Praxis Desk is local-first: notes never come here. This schema holds only
 -- who people are (profiles), who is friends with whom (friendships), when
 -- friends were last online (presence) and the invites and requests that open
 -- a live co-editing session (cowork_sessions). The relay checks that someone

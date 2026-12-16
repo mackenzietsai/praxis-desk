@@ -261,7 +261,7 @@ describe('test sign-ins', () => {
 
   it('are refused on the live socket too, unless it is test mode from this computer', async () => {
     const live = (testEnv: never, ip?: string) =>
-      worker.fetch(new Request('https://relay.test/sync/live', { headers: { Upgrade: 'websocket', 'Sec-WebSocket-Protocol': `thoughtdesk, test.${uuid()}`, ...(ip ? { 'CF-Connecting-IP': ip } : {}) } }), testEnv);
+      worker.fetch(new Request('https://relay.test/sync/live', { headers: { Upgrade: 'websocket', 'Sec-WebSocket-Protocol': `praxisdesk, test.${uuid()}`, ...(ip ? { 'CF-Connecting-IP': ip } : {}) } }), testEnv);
     expect((await live(asTest(undefined), '127.0.0.1')).status).toBe(401);
     expect((await live(asTest('test'))).status).toBe(401);
     const ok = await live(asTest('test'), '127.0.0.1');
@@ -1010,9 +1010,9 @@ describe('the item bucket', () => {
 
 describe('live', () => {
   const open = async (sub: string) => {
-    const res = await call('/live', { headers: { Upgrade: 'websocket', 'Sec-WebSocket-Protocol': `thoughtdesk, ${await token(sub)}` } });
+    const res = await call('/live', { headers: { Upgrade: 'websocket', 'Sec-WebSocket-Protocol': `praxisdesk, ${await token(sub)}` } });
     expect(res.status).toBe(101);
-    expect(res.headers.get('Sec-WebSocket-Protocol')).toBe('thoughtdesk');
+    expect(res.headers.get('Sec-WebSocket-Protocol')).toBe('praxisdesk');
     const ws = res.webSocket!;
     const seen: unknown[] = [];
     const closed = new Promise<number>((resolve) => ws.addEventListener('close', (e) => resolve(e.code)));
@@ -1054,11 +1054,11 @@ describe('live', () => {
 
   it('refuses a socket without a good token, and a plain request', async () => {
     const sub = await opened();
-    const noToken = await call('/live', { headers: { Upgrade: 'websocket', 'Sec-WebSocket-Protocol': 'thoughtdesk' } });
+    const noToken = await call('/live', { headers: { Upgrade: 'websocket', 'Sec-WebSocket-Protocol': 'praxisdesk' } });
     expect(noToken.status).toBe(401);
     const viaHeader = await call('/live', { as: sub, headers: { Upgrade: 'websocket' } });
     expect(viaHeader.status, 'the token only counts as a subprotocol').toBe(401);
-    const plain = await call('/live', { headers: { 'Sec-WebSocket-Protocol': `thoughtdesk, ${await token(sub)}` } });
+    const plain = await call('/live', { headers: { 'Sec-WebSocket-Protocol': `praxisdesk, ${await token(sub)}` } });
     expect(plain.status).toBe(426);
   });
 
@@ -1106,7 +1106,7 @@ describe('delete account', () => {
     await push(b, [rec('x', 0)]);
     await putBlob(b, blobName(1), bytes(50));
     const { closed } = await (async () => {
-      const res = await call('/live', { headers: { Upgrade: 'websocket', 'Sec-WebSocket-Protocol': `thoughtdesk, ${await token(a)}` } });
+      const res = await call('/live', { headers: { Upgrade: 'websocket', 'Sec-WebSocket-Protocol': `praxisdesk, ${await token(a)}` } });
       const ws = res.webSocket!;
       const closed = new Promise<number>((resolve) => ws.addEventListener('close', (e) => resolve(e.code)));
       ws.accept();
@@ -1335,7 +1335,7 @@ describe('the vault proof', () => {
     expect((await call('/info', { as: sub, proof: false })).status).toBe(200);
     expect((await call('/pull', { as: sub, proof: false })).status).toBe(200);
     expect((await call(`/blob/${blobName(5)}`, { as: sub, proof: false })).status).toBe(200);
-    const live = await call('/live', { headers: { Upgrade: 'websocket', 'Sec-WebSocket-Protocol': `thoughtdesk, ${await token(sub)}` } });
+    const live = await call('/live', { headers: { Upgrade: 'websocket', 'Sec-WebSocket-Protocol': `praxisdesk, ${await token(sub)}` } });
     expect(live.status).toBe(101);
     live.webSocket!.accept();
     live.webSocket!.close();
@@ -1644,7 +1644,7 @@ describe('what a push may be', () => {
 
 describe('sockets', () => {
   const connect = async (sub: string, headers: Record<string, string> = {}) => {
-    const res = await call('/live', { headers: { Upgrade: 'websocket', 'Sec-WebSocket-Protocol': `thoughtdesk, ${await token(sub)}`, ...headers } });
+    const res = await call('/live', { headers: { Upgrade: 'websocket', 'Sec-WebSocket-Protocol': `praxisdesk, ${await token(sub)}`, ...headers } });
     if (res.status !== 101) return { res };
     const ws = res.webSocket!;
     const closed = new Promise<number>((resolve) => ws.addEventListener('close', (e) => resolve(e.code)));
@@ -1743,7 +1743,7 @@ describe('sign-in checks on the mailbox', () => {
   const sub = 'user_jwtcases';
 
   it('production config trusts one Clerk instance and not the browser preview', () => {
-    expect(env.CLERK_ISSUERS).toBe('https://clerk.thoughtdesk.org');
+    expect(env.CLERK_ISSUERS).toBe('https://clerk.praxisdesk.org');
     expect(env.APP_ORIGINS.split(',')).not.toContain('http://localhost:1420');
   });
 
@@ -1767,7 +1767,7 @@ describe('sign-in checks on the mailbox', () => {
     expect(await asks(unsigned)).toBe(401);
     expect(await asks(await token(sub, { claims: { sts: 'pending' } }))).toBe(401);
     expect(await asks(await token(sub, { claims: { act: { sub: 'user_support' } } }))).toBe(401);
-    const live = await call('/live', { headers: { Upgrade: 'websocket', 'Sec-WebSocket-Protocol': `thoughtdesk, ${await token(sub, { claims: { act: { sub: 'user_support' } } })}` } });
+    const live = await call('/live', { headers: { Upgrade: 'websocket', 'Sec-WebSocket-Protocol': `praxisdesk, ${await token(sub, { claims: { act: { sub: 'user_support' } } })}` } });
     expect(live.status).toBe(401);
   });
 
@@ -1802,7 +1802,7 @@ describe('sync is closed to accounts the owner has not listed', () => {
       ['/live', { headers: { Upgrade: 'websocket' } }],
     ];
     for (const [path, how] of tries) {
-      const res = await call(path, { ...how, as: path === '/live' ? false : sub, worker, headers: path === '/live' ? { Upgrade: 'websocket', 'Sec-WebSocket-Protocol': `thoughtdesk, ${await token(sub)}` } : how.headers });
+      const res = await call(path, { ...how, as: path === '/live' ? false : sub, worker, headers: path === '/live' ? { Upgrade: 'websocket', 'Sec-WebSocket-Protocol': `praxisdesk, ${await token(sub)}` } : how.headers });
       expect(res.status, path).toBe(403);
       expect(await res.json(), path).toEqual({ closed: true });
     }

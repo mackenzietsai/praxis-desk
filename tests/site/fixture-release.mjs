@@ -4,20 +4,20 @@
 import { createServer } from 'node:http';
 
 const PORT = Number(process.env.FIXTURE_PORT ?? 8791);
-const BASE = 'https://github.com/kusule1351-hue/thought-desk/releases/download/v0.10.0';
+const BASE = 'https://github.com/mackenzietsai/praxis-desk/releases/download/v0.10.0';
 const hex = (c) => c.repeat(64);
 
 const files = [
-  ['Thought.Desk_0.10.0_x64-setup.exe', 4_852_448, hex('a')],
-  ['Thought.Desk_0.10.0_universal.dmg', 9_437_184, hex('b')],
-  ['Thought.Desk_0.10.0_amd64.AppImage', 78_643_200, hex('c')],
-  ['Thought.Desk_0.10.0_amd64.deb', 5_242_880, hex('d')],
+  ['Praxis.Desk_0.10.0_x64-setup.exe', 4_852_448, hex('a')],
+  ['Praxis.Desk_0.10.0_universal.dmg', 9_437_184, hex('b')],
+  ['Praxis.Desk_0.10.0_amd64.AppImage', 78_643_200, hex('c')],
+  ['Praxis.Desk_0.10.0_amd64.deb', 5_242_880, hex('d')],
 ];
 
 const release = {
   tag_name: 'v0.10.0',
   published_at: '2026-12-01T09:00:00Z',
-  html_url: 'https://github.com/kusule1351-hue/thought-desk/releases/tag/v0.10.0',
+  html_url: 'https://github.com/mackenzietsai/praxis-desk/releases/tag/v0.10.0',
   assets: files.map(([name, size, digest]) => ({ name, size, digest: `sha256:${digest}`, browser_download_url: `${BASE}/${name}` })),
 };
 

@@ -39,12 +39,12 @@ import { ui } from './ui.svelte';
  *  sets, or ours (the only one the app's content security policy allows). */
 function relayHost(): string {
   const test = import.meta.env.DEV ? (window as { __coworkHost?: string }).__coworkHost : undefined;
-  const url = test ?? (import.meta.env.VITE_COWORK_URL as string | undefined) ?? (import.meta.env.DEV ? 'localhost:8787' : 'relay.thoughtdesk.org');
+  const url = test ?? (import.meta.env.VITE_COWORK_URL as string | undefined) ?? (import.meta.env.DEV ? 'localhost:8787' : 'relay.praxisdesk.org');
   return url.replace(/^\w+:\/\//, '').replace(/\/$/, '');
 }
 
 /** The subprotocol the relay picks; the sign-in rides as the second one (server/src/auth.ts). */
-const RELAY_PROTOCOL = 'thoughtdesk';
+const RELAY_PROTOCOL = 'praxisdesk';
 
 /** The editor's field in the document, and the map that holds the title. */
 const FIELD = 'default';

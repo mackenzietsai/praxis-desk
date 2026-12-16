@@ -87,7 +87,7 @@ function watch() {
 export type PlanError = 'already' | 'none' | 'terms' | 'failed';
 
 /** The pages a purchase is made under, on the app's own site. */
-export const LEGAL = { terms: 'https://thoughtdesk.org/terms', privacy: 'https://thoughtdesk.org/privacy' } as const;
+export const LEGAL = { terms: 'https://praxisdesk.org/terms', privacy: 'https://praxisdesk.org/privacy' } as const;
 /** Opens one of them in the browser. */
 export const read = (which: keyof typeof LEGAL) => (isDesktop() ? openUrl(LEGAL[which]) : void window.open(LEGAL[which], '_blank', 'noopener'));
 

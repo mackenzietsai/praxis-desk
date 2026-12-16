@@ -1,4 +1,4 @@
-// thoughtdesk.org: the download buttons, the version and star count, and the
+// praxisdesk.org: the download buttons, the version and star count, and the
 // header's hairline once the page scrolls.
 
 // The system this computer runs, as the Worker's /download tells them apart
@@ -32,7 +32,7 @@ if (choices.length) {
   const choose = (cadence) => {
     for (const el of choices) el.setAttribute('aria-pressed', String(el.dataset.choose === cadence));
     for (const el of document.querySelectorAll('[data-cadence]')) el.hidden = el.dataset.cadence !== cadence;
-    for (const el of document.querySelectorAll('[data-pro-link]')) el.href = `thoughtdesk://pro?cadence=${cadence}`;
+    for (const el of document.querySelectorAll('[data-pro-link]')) el.href = `praxisdesk://pro?cadence=${cadence}`;
   };
   for (const el of choices) {
     el.addEventListener('click', () => {

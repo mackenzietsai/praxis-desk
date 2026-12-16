@@ -117,9 +117,9 @@ async function makeWindow(name: 'A' | 'B', page: Page, errors: string[], cloud: 
       w.__syncRecoveryKey = key;
       if (!live) w.__syncNoLive = true;
       // The notes folder this computer starts with (and no sample database, which isn't synced).
-      if (!localStorage.getItem('thoughtdesk.devmock.v2')) {
-        localStorage.setItem('thoughtdesk.devmock.v2', JSON.stringify(rows));
-        localStorage.setItem('thoughtdesk.devmock.databases.v1', JSON.stringify({ schemas: {}, rows: {} }));
+      if (!localStorage.getItem('praxisdesk.devmock.v2')) {
+        localStorage.setItem('praxisdesk.devmock.v2', JSON.stringify(rows));
+        localStorage.setItem('praxisdesk.devmock.databases.v1', JSON.stringify({ schemas: {}, rows: {} }));
       }
     },
     [opts.rows.map(seeded), opts.live, opts.key, MAILBOX] as const,

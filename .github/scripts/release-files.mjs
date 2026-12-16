@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const { version } = JSON.parse(fs.readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8'));
-const repo = process.env.GITHUB_REPOSITORY ?? 'kusule1351-hue/thought-desk';
+const repo = process.env.GITHUB_REPOSITORY ?? 'mackenzietsai/praxis-desk';
 const tag = `v${version}`;
 const [mode, ...args] = process.argv.slice(2);
 
@@ -31,7 +31,7 @@ if (mode === 'windows') {
   if (!installer || !out) fail('Usage: node release-files.mjs windows <installer> <folder>');
   // GitHub turns the space in an uploaded file's name into a dot, so the
   // files get that name here, and latest.json points at it.
-  const exe = path.join(out, `Thought.Desk_${version}_x64-setup.exe`);
+  const exe = path.join(out, `Praxis.Desk_${version}_x64-setup.exe`);
   fs.mkdirSync(out, { recursive: true });
   fs.copyFileSync(installer, exe);
   // The update signature, bound to the version as `tauri build` binds it.
@@ -75,18 +75,18 @@ if (mode === 'windows') {
 
   const windowsSigning =
     process.env.SIGNED === 'true'
-      ? 'The Windows installer and app are signed: free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org). See the [code signing policy](https://thoughtdesk.org/code-signing).'
+      ? 'The Windows installer and app are signed: free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org). See the [code signing policy](https://praxisdesk.org/code-signing).'
       : `The Windows installer isn't code-signed yet, so Windows may show "Windows protected your PC": click **More info**, then **Run anyway**.`;
   fs.writeFileSync(
     notesFile,
     [
       `**Download** below:`,
       ``,
-      `- **Windows 10 and 11:** \`Thought.Desk_${version}_x64-setup.exe\``,
-      `- **macOS** (Apple silicon and Intel): \`Thought.Desk_${version}_universal.dmg\``,
-      `- **Linux:** \`Thought.Desk_${version}_amd64.AppImage\`, or \`Thought.Desk_${version}_amd64.deb\` for Debian and Ubuntu`,
+      `- **Windows 10 and 11:** \`Praxis.Desk_${version}_x64-setup.exe\``,
+      `- **macOS** (Apple silicon and Intel): \`Praxis.Desk_${version}_universal.dmg\``,
+      `- **Linux:** \`Praxis.Desk_${version}_amd64.AppImage\`, or \`Praxis.Desk_${version}_amd64.deb\` for Debian and Ubuntu`,
       ``,
-      `Already on 0.5.1 or later? Thought Desk offers this update by itself.`,
+      `Already on 0.5.1 or later? Praxis Desk offers this update by itself.`,
       ``,
       windowsSigning,
       ``,

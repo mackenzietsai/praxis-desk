@@ -4,7 +4,8 @@
  * you were reading on one computer says nothing about another.
  */
 
-const KEY = 'thoughtdesk.scroll.v1';
+const KEY = 'praxisdesk.scroll.v1';
+const LEGACY_KEY = 'thoughtdesk.scroll.v1';
 /** The most recently read notes are kept; older places are forgotten. */
 const LIMIT = 500;
 const SAVE_AFTER = 600;
@@ -15,7 +16,12 @@ const SETTLE_FOR = 2500;
 
 function load(): Map<string, number> {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]');
+    let raw = localStorage.getItem(KEY);
+    if (!raw) {
+      raw = localStorage.getItem(LEGACY_KEY);
+      if (raw) localStorage.setItem(KEY, raw);
+    }
+    const saved: unknown = JSON.parse(raw ?? '[]');
     if (!Array.isArray(saved)) return new Map();
     return new Map(saved.filter((e): e is [string, number] => Array.isArray(e) && typeof e[0] === 'string' && typeof e[1] === 'number' && e[1] > 0));
   } catch {

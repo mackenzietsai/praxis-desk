@@ -14,7 +14,7 @@ use zeroize::Zeroize;
 
 /// Mixed into the encryption, so the file can't be decrypted without it.
 #[cfg(windows)]
-const ENTROPY: &[u8] = b"thoughtdesk.secrets.v1";
+const ENTROPY: &[u8] = b"praxisdesk.secrets.v1";
 
 /// Names are file names: letters, digits, '.', '_' and '-', not starting with a dot.
 fn valid(name: &str) -> bool {
@@ -146,7 +146,7 @@ fn vault_key_name(account: &str) -> String {
     use sha2::{Digest, Sha256};
     let digest = Sha256::digest(account.as_bytes());
     let id: String = digest[..16].iter().map(|b| format!("{b:02x}")).collect();
-    format!("thoughtdesk.sync-key-{id}")
+    format!("praxisdesk.sync-key-{id}")
 }
 
 /// The secrets folder, readable by this user only (macOS and Linux; on
@@ -223,7 +223,7 @@ mod keystore {
     use keyring::Entry;
 
     /// Who the entries belong to in the keystore, as the app's identifier.
-    const SERVICE: &str = "app.thoughtdesk.desktop";
+    const SERVICE: &str = "app.praxisdesk.desktop";
 
     pub fn get(name: &str) -> Option<String> {
         Entry::new(SERVICE, name).and_then(|e| e.get_password()).ok()
@@ -305,7 +305,9 @@ mod tests {
 
     #[test]
     fn vault_keys_are_kept_per_account() {
-        let (secrets, dir) = fresh();
+        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let dir = std::env::temp_dir().join(format!("pd-secrets-vk-{}-{nanos}", std::process::id()));
+        let secrets = Secrets::files_only(dir.clone());
         assert_eq!(secrets.load_vault_key("user_a"), None);
         secrets.store_vault_key("user_a", &[1u8; 32]).unwrap();
         secrets.store_vault_key("user_b", &[2u8; 32]).unwrap();
@@ -314,6 +316,7 @@ mod tests {
         secrets.delete_vault_key("user_a");
         assert_eq!(secrets.load_vault_key("user_a"), None);
         assert_eq!(secrets.load_vault_key("user_b"), Some([2u8; 32]));
+        secrets.delete_vault_key("user_b");
         let _ = fs::remove_dir_all(dir);
     }
 
@@ -348,6 +351,6 @@ mod tests {
             assert!(secrets.set(name, "v").is_err(), "{name:?}");
             assert!(secrets.get(name).is_err(), "{name:?}");
         }
-        assert!(valid("thoughtdesk.auth-code-verifier"));
+        assert!(valid("praxisdesk.auth-code-verifier"));
     }
 }

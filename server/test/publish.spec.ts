@@ -144,7 +144,7 @@ describe('publishing a page', () => {
     expect(html).toContain(`<img src="/${out.id}/f/abc.png" alt="A picture"`);
     expect(html).toContain('<meta name="description" content="It began in 1789.">');
     expect(html).toContain(`<meta property="og:image" content="${PAGES}/${out.id}/f/abc.png">`);
-    expect(html).toContain('Made with Thought Desk');
+    expect(html).toContain('Made with Praxis Desk');
 
     const pic = await read(`/${out.id}/f/abc.png`);
     expect(pic.status).toBe(200);
@@ -458,7 +458,7 @@ describe('where published pages are', () => {
     }
     const home = await read('/');
     expect(home.status).toBe(302);
-    expect(home.headers.get('Location')).toBe('https://thoughtdesk.org/');
+    expect(home.headers.get('Location')).toBe('https://praxisdesk.org/');
   });
 
   it('never serves the account lists or a page’s stored form', async () => {
@@ -523,7 +523,7 @@ describe('reporting a page and taking it down', () => {
   it('gives every page a way to report it, by email, with the page’s address', async () => {
     const out = await publish(account(), uuid());
     const html = await (await read(`/${out.id}`)).text();
-    expect(html).toContain(`<a href="mailto:support@thoughtdesk.org?subject=Report%20a%20published%20page&amp;body=${encodeURIComponent(out.url)}">Report this page</a>`);
+    expect(html).toContain(`<a href="mailto:support@praxisdesk.org?subject=Report%20a%20published%20page&amp;body=${encodeURIComponent(out.url)}">Report this page</a>`);
     expect(await (await read('/aaaaaaaaaaaaaaaaaaaa')).text()).not.toContain('Report this page');
   });
 

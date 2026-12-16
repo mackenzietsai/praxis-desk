@@ -186,7 +186,7 @@
     <div class="brand" data-tauri-drag-region>
       <Logo size={20} />
       <!-- Just the name: how sync is doing shows in the main pane's nav row (ui/SyncStatus.svelte). -->
-      <span data-tauri-drag-region>Thought Desk</span>
+      <span data-tauri-drag-region>Praxis Desk</span>
     </div>
     <div class="head-actions">
       <button class="icon-btn collapse" onclick={() => (prefs.sidebarOpen = false)} data-tip={t('shell.sidebar.hide')} data-tip-key={shortcuts.label('sidebar')}>

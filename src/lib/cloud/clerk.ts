@@ -20,23 +20,28 @@ import { t } from '../i18n';
 import { isDesktop } from '../platform';
 import type { CloudUser, Provider } from './types';
 
-/** Which Clerk instance: thoughtdesk.org's in releases, the development one
+/** Which Clerk instance: praxisdesk.org's in releases, the development one
  *  while developing (supabase/SETUP.md), or VITE_CLERK_KEY's. Publishable
  *  keys are public by design. */
 const CLERK_KEY =
   (import.meta.env.VITE_CLERK_KEY as string | undefined) ??
-  (import.meta.env.DEV ? 'pk_test_c21pbGluZy1zdW5iaXJkLTM1NzEuY2xlcmsuYWNjb3VudHMuZGV2JA' : 'pk_live_Y2xlcmsudGhvdWdodGRlc2sub3JnJA');
+  (import.meta.env.DEV ? 'pk_test_c21pbGluZy1zdW5iaXJkLTM1NzEuY2xlcmsuYWNjb3VudHMuZGV2JA' : 'pk_live_Y2xlcmsucHJheGlzZGVzay5vcmck');
 
 /**
  * Where the client token is kept (see secrets.rs). The development instance has a place of its own: a build run
  * while developing and the installed app share one folder for secrets, and with one name between them each
  * sign-in in one signed the other out.
  */
-const KEY = CLERK_KEY.startsWith('pk_test_') ? 'thoughtdesk.clerk.dev' : 'thoughtdesk.clerk';
+const KEY = CLERK_KEY.startsWith('pk_test_') ? 'praxisdesk.clerk.dev' : 'praxisdesk.clerk';
+const LEGACY_KEY = CLERK_KEY.startsWith('pk_test_') ? 'thoughtdesk.clerk.dev' : 'thoughtdesk.clerk';
 let token: string | null | undefined;
 
 async function keptToken(): Promise<string | null> {
-  if (token === undefined) token = isDesktop() ? await api.secretGet(KEY) : localStorage.getItem(KEY);
+  if (token === undefined) {
+    token = isDesktop()
+      ? (await api.secretGet(KEY)) ?? (await api.secretGet(LEGACY_KEY))
+      : (localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY));
+  }
   return token;
 }
 

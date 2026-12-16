@@ -5,7 +5,7 @@ import { test, expect, open } from './fixtures';
 import type { Page } from '@playwright/test';
 
 const zoom = (page: Page) => page.evaluate(() => Number(document.documentElement.style.zoom || 1));
-const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('thoughtdesk.prefs.v1') || '{}').zoom ?? 1);
+const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('praxisdesk.prefs.v1') || '{}').zoom ?? 1);
 
 test('zooming with the wheel, the keyboard and Settings', async ({ page }) => {
   await open(page);
@@ -110,7 +110,7 @@ test('text size changes the writing on pages, and is remembered', async ({ page 
 test('"Small text" from before becomes the Small size', async ({ page }) => {
   await page.addInitScript(() => {
     if (!localStorage.getItem('migrated-check')) {
-      localStorage.setItem('thoughtdesk.prefs.v1', JSON.stringify({ smallText: true, welcomed: true, lastView: 'page' }));
+      localStorage.setItem('praxisdesk.prefs.v1', JSON.stringify({ smallText: true, welcomed: true, lastView: 'page' }));
       localStorage.setItem('migrated-check', '1');
     }
   });

@@ -14,13 +14,13 @@ import { SAMPLE_FOLDER, SAMPLE_FOLDER_PATH, SAMPLE_NOTION, SAMPLE_ZIP_PATH, type
 
 type Row = PageMeta & { content: string; text: string };
 
-const KEY = 'thoughtdesk.devmock.v2';
+const KEY = 'praxisdesk.devmock.v2';
 // `?fresh` in the address: start like a new install (just the welcome page,
 // no sample courses, assignments or databases) to see the first run.
 // Marks the browser stand-in (see platform.ts).
 (window as any).__TD_MOCK__ = true;
 const FRESH = new URLSearchParams(location.search).has('fresh');
-if (FRESH) for (const k of Object.keys(localStorage)) if (k.startsWith('thoughtdesk.')) localStorage.removeItem(k);
+if (FRESH) for (const k of Object.keys(localStorage)) if (k.startsWith('praxisdesk.')) localStorage.removeItem(k);
 // The welcome screen only shows in the preview with `?welcome` (so test runs,
 // each a "new install", go straight to the app).
 prefs.welcomed = !new URLSearchParams(location.search).has('welcome');
@@ -112,7 +112,7 @@ if (rows.length === 0) {
     null,
     'Design review',
     'icon:palette:pink',
-    `<p>Thought Desk is a <strong>quiet place</strong> to write. Text can be <em>italic</em>, <u>underlined</u>, <s>struck</s>, <code>inline code</code>, <mark>highlighted</mark> or a <a href="https://example.com">link</a>. Long paragraphs should wrap with a comfortable measure and an even rhythm from line to line, without orphans.</p>
+    `<p>Praxis Desk is a <strong>quiet place</strong> to write. Text can be <em>italic</em>, <u>underlined</u>, <s>struck</s>, <code>inline code</code>, <mark>highlighted</mark> or a <a href="https://example.com">link</a>. Long paragraphs should wrap with a comfortable measure and an even rhythm from line to line, without orphans.</p>
 <h1>Heading one</h1>
 <p>Body text directly after a heading.</p>
 <h2>Heading two</h2>
@@ -124,7 +124,7 @@ if (rows.length === 0) {
 <div data-callout="" data-icon="icon:lightbulb:yellow"><p>Callouts hold any blocks and draw the eye to what matters.</p></div>
 <details open=""><summary>A toggle that is open</summary><div data-type="detailsContent"><p>Hidden content, revealed.</p></div></details>
 <pre><code>fn main() {
-    println!("Hello, Thought Desk");
+    println!("Hello, Praxis Desk");
 }</code></pre>
 <hr>
 <table><tbody><tr><th><p>Name</p></th><th><p>Status</p></th><th><p>Due</p></th></tr><tr><td><p>Launch</p></td><td><p>In progress</p></td><td><p>Oct 20</p></td></tr><tr><td><p>Docs</p></td><td><p>Done</p></td><td><p>Oct 12</p></td></tr></tbody></table>
@@ -166,8 +166,8 @@ interface PlannerData {
   reviews: (CardReview & { pageId: string; cardId: string })[];
   chats: (ChatMeta & { data: string })[];
 }
-const PLANNER_KEY = 'thoughtdesk.devmock.planner.v1';
-const BLOBS_KEY = 'thoughtdesk.devmock.blobs.v1';
+const PLANNER_KEY = 'praxisdesk.devmock.planner.v1';
+const BLOBS_KEY = 'praxisdesk.devmock.blobs.v1';
 const iso = (offset: number) => {
   const d = new Date();
   d.setDate(d.getDate() + offset);
@@ -459,7 +459,7 @@ interface MockDb {
   schemas: Record<string, DatabaseSchema & { nextNumber: number }>;
   rows: Record<string, { sortKey: string; number: number; cells: Record<string, CellValue>; template?: boolean }>;
 }
-const DB_KEY = 'thoughtdesk.devmock.databases.v1';
+const DB_KEY = 'praxisdesk.devmock.databases.v1';
 const dbData: MockDb = (() => {
   try {
     return JSON.parse(localStorage.getItem(DB_KEY) ?? '') as MockDb;
@@ -566,7 +566,7 @@ interface SyncStand {
   /** A copy of the notes from before sync was turned on is kept (made by sync_turn_on, removed by sync_backup_delete). */
   backup: boolean;
 }
-const SYNC_KEY = 'thoughtdesk.devmock.sync';
+const SYNC_KEY = 'praxisdesk.devmock.sync';
 const syncStand: SyncStand = (() => {
   try {
     return { enabled: false, account: null, ready: false, cursor: 0, unreadable: 0, backup: false, ...JSON.parse(localStorage.getItem(SYNC_KEY) ?? '{}') };
@@ -1509,7 +1509,7 @@ mockIPC((cmd, payload) => {
         // one is made once and kept (`?fresh` clears it, like a new workspace).
         const asked = Number(new URLSearchParams(location.search).get('seed') ?? NaN);
         if (Number.isInteger(asked)) return asked >>> 0;
-        const key = 'thoughtdesk.devmock.seed';
+        const key = 'praxisdesk.devmock.seed';
         let seed = Number(localStorage.getItem(key) ?? NaN);
         if (!Number.isInteger(seed)) {
           seed = crypto.getRandomValues(new Uint32Array(1))[0];
@@ -1705,7 +1705,7 @@ mockIPC((cmd, payload) => {
         return (
           (window as any).__backups ?? {
             dir: 'C:\\(browser preview)\\Backups',
-            backups: [{ name: 'thoughtdesk 2026-10-24 0930.db', at: Date.UTC(2026, 9, 24, 9, 30), bytes: 270336 }],
+            backups: [{ name: 'praxisdesk 2026-10-24 0930.db', at: Date.UTC(2026, 9, 24, 9, 30), bytes: 270336 }],
             problem: null,
             restored: null,
             restoreError: null,

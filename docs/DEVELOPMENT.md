@@ -1,14 +1,14 @@
 # Development
 
-Building Thought Desk from source, where your notes are stored, and how the code is laid out. See also [CONTRIBUTING.md](../CONTRIBUTING.md).
+Building Praxis Desk from source, where your notes are stored, and how the code is laid out. See also [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Build and test
 
 Requirements: Node 20+, Rust (stable, MSVC toolchain on Windows), WebView2 runtime (preinstalled on Windows 10/11).
 
 ```bash
-git clone https://github.com/kusule1351-hue/thought-desk.git
-cd thought-desk
+git clone https://github.com/mackenzietsai/praxis-desk.git
+cd praxis-desk
 npm install
 npm run app        # desktop app with hot reload (tauri dev)
 npm run dev        # UI only, in a browser, with an in-memory fake backend
@@ -35,23 +35,23 @@ npm run dev                   # the interface, on localhost:1420
 
 Open http://localhost:1420 in a normal window and in a private window (each has its own workspace and its own sign-in). Sign in as two different people, add each other as friends, and invite one to a page. The interface tests do all of this without accounts: they use a fake cloud shared by two browser profiles (`tests/e2e/fake-cloud.ts`) and the relay in test mode.
 
-## The `thoughtdesk://` link
+## The `praxisdesk://` link
 
-The page the browser shows after signing in with Google or GitHub has an **Open Thought Desk** button, a link to `thoughtdesk://open`. The scheme is declared once, in `src-tauri/tauri.conf.json` (`plugins.deep-link`), and registered by the installers only: the Windows installer writes it to the registry, the Mac app carries it in its `Info.plist`, and the `.deb` in its `.desktop` file. A build run from source (`npm run app`) and an AppImage that was never integrated into the desktop don't register it, so there the button does nothing and the page's text still says to go back to the app.
+The page the browser shows after signing in with Google or GitHub has an **Open Praxis Desk** button, a link to `praxisdesk://open`. The scheme is declared once, in `src-tauri/tauri.conf.json` (`plugins.deep-link`), and registered by the installers only: the Windows installer writes it to the registry, the Mac app carries it in its `Info.plist`, and the `.deb` in its `.desktop` file. A build run from source (`npm run app`) and an AppImage that was never integrated into the desktop don't register it, so there the button does nothing and the page's text still says to go back to the app.
 
 Any website can open such a link, so it does one thing whatever it says: bring the window forward (or start the app). Nothing in the app reads the link, and a test in `src-tauri/src/auth.rs` fails if something starts to.
 
 ## Data
 
-Everything lives in one SQLite database (`thoughtdesk.db`, WAL mode) plus a `files/` folder for the file library (stored under random names; the database keeps their real names). On Windows that's `%APPDATA%\app.thoughtdesk.desktop\`, and **Settings → Storage** shows the exact path. Back up that folder to back up your notes and files.
+Everything lives in one SQLite database (`praxisdesk.db`, WAL mode) plus a `files/` folder for the file library (stored under random names; the database keeps their real names). On Windows that's `%APPDATA%\app.praxisdesk.desktop\`, and **Settings → Storage** shows the exact path. Back up that folder to back up your notes and files.
 
-**Backups.** About once a day while it's open (a minute after start-up, then looking every hour), the app writes a consistent copy of the database with `VACUUM INTO` into a `Backups` folder in its own folder, whatever folder the notes are in, so a damaged notes folder can't take the backups with it (`src-tauri/src/backups.rs`). The copy is made on a read-only connection of its own, so saving never waits for it. A copy the same as the newest one isn't kept; the database is checked first (`PRAGMA quick_check`), and one that fails is never copied: the older backups stay and the app says so. Seven daily backups and four weekly ones are kept, named `thoughtdesk 2026-10-24 0930.db` (UTC). Only the database is in them, not `files/`. **Settings → Storage → Restore…** puts one back at the next start, before the database is opened: the current `thoughtdesk.db` (with its `-wal`) is moved into a "Replaced" folder beside it, never written over, and the files stay (while that folder is there the stray-file cleanup doesn't run, since the database in it still counts on files added after the backup). With `THOUGHTDESK_DATA_DIR` set, the `Backups` folder is inside that folder instead, so a scratch or portable copy never mixes with the installed app's.
+**Backups.** About once a day while it's open (a minute after start-up, then looking every hour), the app writes a consistent copy of the database with `VACUUM INTO` into a `Backups` folder in its own folder, whatever folder the notes are in, so a damaged notes folder can't take the backups with it (`src-tauri/src/backups.rs`). The copy is made on a read-only connection of its own, so saving never waits for it. A copy the same as the newest one isn't kept; the database is checked first (`PRAGMA quick_check`), and one that fails is never copied: the older backups stay and the app says so. Seven daily backups and four weekly ones are kept, named `praxisdesk 2026-10-24 0930.db` (UTC). Only the database is in them, not `files/`. **Settings → Storage → Restore…** puts one back at the next start, before the database is opened: the current `praxisdesk.db` (with its `-wal`) is moved into a "Replaced" folder beside it, never written over, and the files stay (while that folder is there the stray-file cleanup doesn't run, since the database in it still counts on files added after the backup). With `PRAXISDESK_DATA_DIR` set, the `Backups` folder is inside that folder instead, so a scratch or portable copy never mixes with the installed app's.
 
-**Settings → Storage → Change…** keeps your notes in another folder, such as a USB drive or a second disk: they're copied there (a consistent copy of the database, taken while the app runs, and the files folder) and the app restarts using it; the old folder keeps its copy. A folder that already has Thought Desk notes is opened instead, never overwritten. *Use Default* copies them back (older notes in the app's folder are put aside in a "Replaced" folder). The choice is remembered in `location.json` in the app's own folder; if the chosen folder isn't there at start-up (a drive not plugged in), the app opens its own folder and says so. Don't open one folder from two computers at once.
+**Settings → Storage → Change…** keeps your notes in another folder, such as a USB drive or a second disk: they're copied there (a consistent copy of the database, taken while the app runs, and the files folder) and the app restarts using it; the old folder keeps its copy. A folder that already has Praxis Desk notes is opened instead, never overwritten. *Use Default* copies them back (older notes in the app's folder are put aside in a "Replaced" folder). The choice is remembered in `location.json` in the app's own folder; if the chosen folder isn't there at start-up (a drive not plugged in), the app opens its own folder and says so. Don't open one folder from two computers at once.
 
-**Cloud drives.** A folder inside OneDrive, Dropbox, iCloud Drive or Google Drive works on one computer, but must never be open on two at once. The database is in WAL mode: recent saves live in `thoughtdesk.db-wal` beside `thoughtdesk.db`, and a sync client uploads the two separately and makes conflict copies when both sides change, which can leave a database that no longer opens. The app tells such a folder by its path (`cloud_drive` in `location.rs`) and says this when it's chosen and in Settings → Storage; a drive that syncs a plain-looking folder (iCloud's Desktop and Documents on a Mac) can't be told that way. To use notes on two computers, use the app's own sync (`docs/sync.md`), not a shared folder.
+**Cloud drives.** A folder inside OneDrive, Dropbox, iCloud Drive or Google Drive works on one computer, but must never be open on two at once. The database is in WAL mode: recent saves live in `praxisdesk.db-wal` beside `praxisdesk.db`, and a sync client uploads the two separately and makes conflict copies when both sides change, which can leave a database that no longer opens. The app tells such a folder by its path (`cloud_drive` in `location.rs`) and says this when it's chosen and in Settings → Storage; a drive that syncs a plain-looking folder (iCloud's Desktop and Documents on a Mac) can't be told that way. To use notes on two computers, use the app's own sync (`docs/sync.md`), not a shared folder.
 
-Set `THOUGHTDESK_DATA_DIR` to use a different folder, e.g. a portable copy on a USB drive; it wins over the folder chosen in Settings.
+Set `PRAXISDESK_DATA_DIR` to use a different folder, e.g. a portable copy on a USB drive; it wins over the folder chosen in Settings.
 
 **Ready for sync.** Databases are stored so that two copies can be merged without a server deciding who wins: stable ids, fractional order keys (so moving a row never renumbers the others) and tombstones for deleted properties and views, so a deletion can't be undone by an older copy. Each install has a device id and a hybrid logical clock (`src-tauri/src/sync.rs`); the sync engine itself is described in `docs/sync.md`.
 
@@ -102,5 +102,5 @@ src-tauri/src/
   memory.rs              WebView2 suspend/trim while minimized, idle, or after Settings
 server/                  the relay for live sessions: a Cloudflare Worker that checks who may join and keeps nothing (see server/README.md)
 supabase/                the cloud schema: migrations, row-level security tests, and how to turn sign-in on (SETUP.md)
-site/                    thoughtdesk.org: the website, and the Worker that serves it (see site/README.md)
+site/                    praxisdesk.org: the website, and the Worker that serves it (see site/README.md)
 ```
