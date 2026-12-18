@@ -12,7 +12,7 @@
   import Face from '../assistant/ui/Face.svelte';
   import Icon from './Icon.svelte';
   import WindowControls from './WindowControls.svelte';
-  import { isMac } from '../platform';
+  import { isDesktop, isMac } from '../platform';
   import { changeLook } from '../look-transition';
   import { drag } from './TreeItem.svelte';
   import { prefs, type Theme } from '../prefs.svelte';
@@ -93,7 +93,7 @@
       <Icon name="settings" />
     </button>
   </div>
-  {#if !isMac}
+  {#if isDesktop() && !isMac}
     <span class="divider"></span>
     <WindowControls />
   {/if}
