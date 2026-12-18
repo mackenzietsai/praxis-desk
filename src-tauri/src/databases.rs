@@ -343,6 +343,149 @@ impl Db {
         )?;
         Ok(())
     }
+
+    pub fn get_database_full(&self, id: &str) -> Result<Option<(Database, i64)>> {
+        let conn = self.reader();
+        let row: Option<(String, i64, String)> = conn
+            .query_row(
+                "SELECT description, next_number, coalesce(page_layout, '{}') FROM databases WHERE page_id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()?;
+        let Some((description, next_number, layout_raw)) = row else {
+            return Ok(None);
+        };
+        let page_layout = serde_json::from_str::<Value>(&layout_raw).unwrap_or_else(|_| serde_json::json!({}));
+        let db = Database {
+            id: id.to_string(),
+            description,
+            page_layout,
+            properties: items(&conn, "db_properties", Some(id))?.remove(id).unwrap_or_default(),
+            views: items(&conn, "db_views", Some(id))?.remove(id).unwrap_or_default(),
+            automations: items(&conn, "db_automations", Some(id))?.remove(id).unwrap_or_default(),
+        };
+        Ok(Some((db, next_number)))
+    }
+
+    pub fn list_databases_full(&self) -> Result<HashMap<String, (Database, i64)>> {
+        let conn = self.reader();
+        let mut props = items(&conn, "db_properties", None)?;
+        let mut views = items(&conn, "db_views", None)?;
+        let mut automations = items(&conn, "db_automations", None)?;
+        let mut stmt = conn.prepare("SELECT page_id, description, next_number, coalesce(page_layout, '{}') FROM databases")?;
+        let rows = stmt.query_map([], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?, r.get::<_, String>(3)?))
+        })?;
+        let mut out = HashMap::new();
+        for row in rows {
+            let (id, description, next_number, layout_raw) = row?;
+            let page_layout = serde_json::from_str::<Value>(&layout_raw).unwrap_or_else(|_| serde_json::json!({}));
+            let db = Database {
+                properties: props.remove(&id).unwrap_or_default(),
+                views: views.remove(&id).unwrap_or_default(),
+                automations: automations.remove(&id).unwrap_or_default(),
+                id: id.clone(),
+                description,
+                page_layout,
+            };
+            out.insert(id, (db, next_number));
+        }
+        Ok(out)
+    }
+
+    pub fn row_by_id_opt(&self, id: &str) -> Result<Option<Row>> {
+        let conn = self.reader();
+        Ok(conn
+            .query_row(&format!("SELECT {ROW_COLS} FROM {ROW_FROM} WHERE r.page_id = ?1"), [id], row_from)
+            .optional()?)
+    }
+
+    pub fn list_all_rows_map(&self) -> Result<HashMap<String, Row>> {
+        let conn = self.reader();
+        let mut stmt = conn.prepare(&format!("SELECT {ROW_COLS} FROM {ROW_FROM}"))?;
+        let rows = stmt.query_map([], row_from)?;
+        let mut out = HashMap::new();
+        for r in rows {
+            let row = r?;
+            out.insert(row.id.clone(), row);
+        }
+        Ok(out)
+    }
+}
+
+pub(crate) fn upsert_db_schema_from_md(
+    tx: &Transaction,
+    db_id: &str,
+    description: &str,
+    next_number: i64,
+    page_layout: &Value,
+    properties: &[SchemaItem],
+    views: &[SchemaItem],
+    automations: &[SchemaItem],
+) -> Result<()> {
+    let layout_raw = serde_json::to_string(page_layout)?;
+    tx.execute(
+        "INSERT INTO databases (page_id, description, next_number, page_layout) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT (page_id) DO UPDATE SET description = excluded.description, next_number = MAX(databases.next_number, excluded.next_number), page_layout = excluded.page_layout",
+        params![db_id, description, next_number.max(1), layout_raw],
+    )?;
+    for (table, list) in [
+        ("db_properties", properties),
+        ("db_views", views),
+        ("db_automations", automations),
+    ] {
+        tx.execute(&format!("UPDATE {table} SET deleted = 1 WHERE db_id = ?1"), [db_id])?;
+        for item in list {
+            put_item(tx, table, db_id, item)?;
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn upsert_db_row_from_md(
+    tx: &Transaction,
+    db_id: &str,
+    page_id: &str,
+    sort_key: &str,
+    number: Option<i64>,
+    cells: &Map<String, Value>,
+    template: bool,
+    cover: Option<&str>,
+) -> Result<()> {
+    let existing: Option<(i64, String, Option<String>)> = tx
+        .query_row("SELECT number, sort_key, cover FROM db_rows WHERE page_id = ?1", [page_id], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })
+        .optional()?;
+    let assigned_num = if template {
+        0
+    } else if let Some(n) = number {
+        let cur = next_number(tx, db_id).unwrap_or(1);
+        if n >= cur {
+            let _ = tx.execute("UPDATE databases SET next_number = ?1 WHERE page_id = ?2", params![n + 1, db_id]);
+        }
+        n
+    } else if let Some((old_n, _, _)) = existing {
+        old_n
+    } else {
+        let cur = next_number(tx, db_id).unwrap_or(1);
+        let _ = tx.execute("UPDATE databases SET next_number = ?1 WHERE page_id = ?2", params![cur + 1, db_id]);
+        cur
+    };
+    let final_sort = if sort_key.is_empty() {
+        existing.as_ref().map(|e| e.1.as_str()).unwrap_or("a0").to_string()
+    } else {
+        sort_key.to_string()
+    };
+    let final_cover = cover.map(str::to_string).or_else(|| existing.and_then(|e| e.2));
+    let cells_raw = Value::Object(cells.clone()).to_string();
+    tx.execute(
+        "INSERT INTO db_rows (page_id, sort_key, number, cells, template, cover) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+         ON CONFLICT (page_id) DO UPDATE SET sort_key = excluded.sort_key, number = excluded.number, cells = excluded.cells, template = excluded.template, cover = COALESCE(excluded.cover, db_rows.cover)",
+        params![page_id, final_sort, assigned_num, cells_raw, template, final_cover],
+    )?;
+    Ok(())
 }
 
 /// Every row's picture, worked out once (upgrading to a version that keeps them).

@@ -750,6 +750,7 @@ pub async fn run_full_sync(
                 ) {
                     if let Some(row) = created.first() {
                         let tid = row.page.id.clone();
+                        write_page_to_md(db, md_dir, recent, &tasks_db_id);
                         write_page_to_md(db, md_dir, recent, &tid);
                         uid_to_task.insert(ev.uid.clone(), tid.clone());
                         links.insert(

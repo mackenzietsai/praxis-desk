@@ -262,11 +262,27 @@
       ed.chain().insertContentAt(ed.state.doc.content.size, { type: 'taskList', content: [item] }).run();
     };
     window.addEventListener('td:append-todo', appendTodo);
+    const onMdChanged = (e: Event) => {
+      const pid = (e as CustomEvent<{ pageId?: string }>).detail?.pageId || '';
+      if ((pid && pid !== page.id) || dirty || !ed || ed.isDestroyed) return;
+      void api.getPage(page.id).then((fresh) => {
+        if (gone || dirty || !ed || ed.isDestroyed) return;
+        const { content } = parseContent(fresh.content);
+        if (!content) return;
+        if (JSON.stringify(ed.getJSON()) !== fresh.content) {
+          ed.commands.setContent(content, { emitUpdate: false });
+          onempty?.(ed.isEmpty);
+          stats();
+        }
+      }).catch(() => undefined);
+    };
+    window.addEventListener('td-md-changed', onMdChanged);
     return () => {
       gone = true;
       document.removeEventListener('visibilitychange', flushOnHide);
       window.removeEventListener('td:flush', save);
       window.removeEventListener('td:append-todo', appendTodo);
+      window.removeEventListener('td-md-changed', onMdChanged);
       save();
       unlist?.();
       ed?.destroy();

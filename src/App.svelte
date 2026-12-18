@@ -390,6 +390,18 @@
       unlistenBackup = await listen('td-backup-damaged', warnDamaged).catch(() => undefined);
       unlistenProLink = await listen('td-open-pro', () => void takeProLink()).catch(() => undefined);
       void takeProLink();
+      const onMdChanged = (ev: Event) => {
+        const pid = (ev as CustomEvent<{ pageId?: string }>).detail?.pageId || '';
+        void store.refresh();
+        void databases.load();
+        if (page && (!pid || pid === page.id)) {
+          const curId = page.id;
+          void api.getPage(curId).then((fresh) => {
+            if (page && page.id === curId) page = fresh;
+          }).catch(() => undefined);
+        }
+      };
+      window.addEventListener('td-md-changed', onMdChanged);
       unlistenClose = await win.onCloseRequested(async () => {
         window.dispatchEvent(new Event('td:flush'));
         await flushAll();

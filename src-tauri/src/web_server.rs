@@ -10,6 +10,8 @@ mod library;
 mod md_store;
 mod organize;
 mod planner;
+#[cfg(test)]
+mod testutil;
 
 mod sync {
     impl crate::db::Db {
@@ -52,8 +54,9 @@ use axum::{
 use databases::{DatabaseInput, NewRow, RowChange, SchemaItem};
 use db::{Db, PagePatch, Table};
 use md_store::{
-    hydrate_workspace_from_md, remove_page_md, spawn_md_watcher, write_page_to_md, MdChangeEvent,
-    RecentWrites,
+    atomic_write_md, get_page_live, hydrate_workspace_from_md, materialize_missing_pages_to_md,
+    remove_page_md_and_state, resolve_page_md_path, spawn_md_watcher, sync_md_file_to_db,
+    write_page_to_md, MdChangeEvent, RecentWrites,
 };
 use serde_json::{json, Value};
 use std::{
@@ -299,6 +302,93 @@ async fn sse_events(
     Sse::new(stream).keep_alive(KeepAlive::default())
 }
 
+async fn get_page_markdown(
+    State(st): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+) -> Response {
+    let Ok(page) = get_page_live(&st.db, &st.md_dir, &st.recent_writes, &id) else {
+        return json_err("page not found");
+    };
+    let path = resolve_page_md_path(&st.db, &st.md_dir, &id).or_else(|| {
+        write_page_to_md(&st.db, &st.md_dir, &st.recent_writes, &id);
+        resolve_page_md_path(&st.db, &st.md_dir, &id)
+    });
+    let Some(path) = path else {
+        return json_err("markdown path not found");
+    };
+    match tokio::fs::read_to_string(&path).await {
+        Ok(raw) => (
+            StatusCode::OK,
+            [
+                (axum::http::header::CONTENT_TYPE, "text/markdown; charset=utf-8"),
+                (
+                    axum::http::header::HeaderName::from_static("x-page-id"),
+                    Box::leak(page.meta.id.into_boxed_str()),
+                ),
+                (
+                    axum::http::header::HeaderName::from_static("x-page-path"),
+                    Box::leak(path.to_string_lossy().to_string().into_boxed_str()),
+                ),
+            ],
+            raw,
+        )
+            .into_response(),
+        Err(e) => json_err(e),
+    }
+}
+
+async fn put_page_markdown(
+    State(st): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+    body: String,
+) -> Response {
+    let path = resolve_page_md_path(&st.db, &st.md_dir, &id).or_else(|| {
+        write_page_to_md(&st.db, &st.md_dir, &st.recent_writes, &id);
+        resolve_page_md_path(&st.db, &st.md_dir, &id)
+    });
+    let Some(path) = path else {
+        return json_err("page not found");
+    };
+    let final_md = if body.starts_with("---\n") || body.starts_with("---\r\n") {
+        body
+    } else if let Ok(existing_raw) = std::fs::read_to_string(&path) {
+        if let Some(rest_idx) = existing_raw.strip_prefix("---\n").and_then(|s| s.find("\n---")) {
+            let fm_end = 4 + rest_idx + 4;
+            let fm = existing_raw[..fm_end].trim_end_matches(['\r', '\n']);
+            format!("{fm}\n\n{body}")
+        } else {
+            format!("---\nid: {id}\n---\n\n{body}")
+        }
+    } else {
+        format!("---\nid: {id}\n---\n\n{body}")
+    };
+    if let Err(e) = atomic_write_md(&path, &final_md, &st.recent_writes) {
+        return json_err(e);
+    }
+    let _ = sync_md_file_to_db(&st.db, &st.md_dir, &path, &st.recent_writes);
+    let _ = st.events_tx.send(MdChangeEvent {
+        kind: "md-changed".to_string(),
+        page_id: id.clone(),
+        path: path.to_string_lossy().to_string(),
+    });
+    match get_page_live(&st.db, &st.md_dir, &st.recent_writes, &id) {
+        Ok(page) => json_ok(page),
+        Err(e) => json_err(e.0),
+    }
+}
+
+async fn materialize_workspace(State(st): State<AppState>) -> Response {
+    let db = Arc::clone(&st.db);
+    let md_dir = st.md_dir.clone();
+    let recent = Arc::clone(&st.recent_writes);
+    match tokio::task::spawn_blocking(move || materialize_missing_pages_to_md(&db, &md_dir, &recent))
+        .await
+    {
+        Ok((written, skipped)) => json_ok(json!({ "written": written, "skipped": skipped })),
+        Err(e) => json_err(e),
+    }
+}
+
 async fn serve_library_file(
     State(st): State<AppState>,
     AxumPath(stored): AxumPath<String>,
@@ -335,7 +425,7 @@ async fn rpc_dispatch(
         },
         "get_page" => {
             let id = s_arg(&args, "id");
-            match db.get_page(&id) {
+            match get_page_live(db, md_dir, recent, &id) {
                 Ok(v) => json_ok(v),
                 Err(e) => json_err(e.0),
             }
@@ -359,9 +449,19 @@ async fn rpc_dispatch(
                 args.get("patch").cloned().unwrap_or_else(|| json!({})),
             )
             .unwrap_or_default();
+            let renamed = patch.title.is_some();
             match db.update_page(&id, patch) {
                 Ok(ts) => {
                     write_page_to_md(db, md_dir, recent, &id);
+                    if renamed {
+                        if let Ok(subs) = db.list_live_subtree_ids(&id) {
+                            for sid in subs {
+                                if sid != id {
+                                    write_page_to_md(db, md_dir, recent, &sid);
+                                }
+                            }
+                        }
+                    }
                     json_ok(ts)
                 }
                 Err(e) => json_err(e.0),
@@ -373,7 +473,13 @@ async fn rpc_dispatch(
             let index = args.get("index").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
             match db.move_page(&id, parent_id.as_deref(), index) {
                 Ok(()) => {
-                    write_page_to_md(db, md_dir, recent, &id);
+                    if let Ok(subs) = db.list_live_subtree_ids(&id) {
+                        for sid in subs {
+                            write_page_to_md(db, md_dir, recent, &sid);
+                        }
+                    } else {
+                        write_page_to_md(db, md_dir, recent, &id);
+                    }
                     json_ok(Value::Null)
                 }
                 Err(e) => json_err(e.0),
@@ -391,9 +497,14 @@ async fn rpc_dispatch(
         }
         "trash_page" => {
             let id = s_arg(&args, "id");
+            let subtree = db
+                .list_live_subtree_ids(&id)
+                .unwrap_or_else(|_| vec![id.clone()]);
             match db.trash_page(&id) {
                 Ok(ts) => {
-                    remove_page_md(md_dir, &id);
+                    for sid in subtree {
+                        remove_page_md_and_state(db, md_dir, &sid);
+                    }
                     json_ok(ts)
                 }
                 Err(e) => json_err(e.0),
@@ -403,7 +514,13 @@ async fn rpc_dispatch(
             let id = s_arg(&args, "id");
             match db.restore_page(&id) {
                 Ok(()) => {
-                    write_page_to_md(db, md_dir, recent, &id);
+                    if let Ok(subs) = db.list_live_subtree_ids(&id) {
+                        for sid in subs {
+                            write_page_to_md(db, md_dir, recent, &sid);
+                        }
+                    } else {
+                        write_page_to_md(db, md_dir, recent, &id);
+                    }
                     json_ok(Value::Null)
                 }
                 Err(e) => json_err(e.0),
@@ -411,9 +528,14 @@ async fn rpc_dispatch(
         }
         "delete_page" => {
             let id = s_arg(&args, "id");
+            let subtree = db
+                .list_live_subtree_ids(&id)
+                .unwrap_or_else(|_| vec![id.clone()]);
             match db.delete_page(&id) {
                 Ok(()) => {
-                    remove_page_md(md_dir, &id);
+                    for sid in subtree {
+                        remove_page_md_and_state(db, md_dir, &sid);
+                    }
                     json_ok(Value::Null)
                 }
                 Err(e) => json_err(e.0),
@@ -491,7 +613,10 @@ async fn rpc_dispatch(
             let id = s_arg(&args, "id");
             let desc = s_arg(&args, "description");
             match db.update_database(&id, &desc) {
-                Ok(()) => json_ok(Value::Null),
+                Ok(()) => {
+                    write_page_to_md(db, md_dir, recent, &id);
+                    json_ok(Value::Null)
+                }
                 Err(e) => json_err(e.0),
             }
         }
@@ -499,16 +624,18 @@ async fn rpc_dispatch(
             let id = s_arg(&args, "id");
             let layout = args.get("pageLayout").cloned().unwrap_or_else(|| json!({}));
             match db.save_page_layout(&id, &layout) {
-                Ok(()) => json_ok(Value::Null),
+                Ok(()) => {
+                    write_page_to_md(db, md_dir, recent, &id);
+                    json_ok(Value::Null)
+                }
                 Err(e) => json_err(e.0),
             }
         }
         "get_page_path" => {
             let id = s_arg(&args, "id");
-            let existing = crate::md_store::find_md_by_id(md_dir, &id);
-            let path = existing.or_else(|| {
+            let path = resolve_page_md_path(db, md_dir, &id).or_else(|| {
                 write_page_to_md(db, md_dir, recent, &id);
-                crate::md_store::find_md_by_id(md_dir, &id)
+                resolve_page_md_path(db, md_dir, &id)
             });
             match path {
                 Some(p) => json_ok(p.to_string_lossy().to_string()),
@@ -524,7 +651,10 @@ async fn rpc_dispatch(
                 Err(e) => return json_err(e),
             };
             match db.save_property(&db_id, prop) {
-                Ok(()) => json_ok(Value::Null),
+                Ok(()) => {
+                    write_page_to_md(db, md_dir, recent, &db_id);
+                    json_ok(Value::Null)
+                }
                 Err(e) => json_err(e.0),
             }
         }
@@ -532,7 +662,10 @@ async fn rpc_dispatch(
             let db_id = s_arg(&args, "dbId");
             let id = s_arg(&args, "id");
             match db.delete_property(&db_id, &id) {
-                Ok(()) => json_ok(Value::Null),
+                Ok(()) => {
+                    write_page_to_md(db, md_dir, recent, &db_id);
+                    json_ok(Value::Null)
+                }
                 Err(e) => json_err(e.0),
             }
         }
@@ -545,7 +678,10 @@ async fn rpc_dispatch(
                 Err(e) => return json_err(e),
             };
             match db.save_view(&db_id, view) {
-                Ok(()) => json_ok(Value::Null),
+                Ok(()) => {
+                    write_page_to_md(db, md_dir, recent, &db_id);
+                    json_ok(Value::Null)
+                }
                 Err(e) => json_err(e.0),
             }
         }
@@ -553,7 +689,10 @@ async fn rpc_dispatch(
             let db_id = s_arg(&args, "dbId");
             let id = s_arg(&args, "id");
             match db.delete_view(&db_id, &id) {
-                Ok(()) => json_ok(Value::Null),
+                Ok(()) => {
+                    write_page_to_md(db, md_dir, recent, &db_id);
+                    json_ok(Value::Null)
+                }
                 Err(e) => json_err(e.0),
             }
         }
@@ -570,7 +709,10 @@ async fn rpc_dispatch(
             let page_id = s_arg(&args, "pageId");
             let cover = args.get("cover").and_then(|v| v.as_str()).map(|s| s.to_string());
             match db.set_row_cover(&page_id, cover.as_deref()) {
-                Ok(()) => json_ok(Value::Null),
+                Ok(()) => {
+                    write_page_to_md(db, md_dir, recent, &page_id);
+                    json_ok(Value::Null)
+                }
                 Err(e) => json_err(e.0),
             }
         }
@@ -594,6 +736,7 @@ async fn rpc_dispatch(
             .unwrap_or_default();
             match db.create_rows(&db_id, rows) {
                 Ok(created) => {
+                    write_page_to_md(db, md_dir, recent, &db_id);
                     for r in &created {
                         write_page_to_md(db, md_dir, recent, &r.page.id);
                     }
@@ -627,7 +770,10 @@ async fn rpc_dispatch(
                 Err(e) => return json_err(e),
             };
             match db.save_automation(&db_id, auto) {
-                Ok(()) => json_ok(Value::Null),
+                Ok(()) => {
+                    write_page_to_md(db, md_dir, recent, &db_id);
+                    json_ok(Value::Null)
+                }
                 Err(e) => json_err(e.0),
             }
         }
@@ -635,7 +781,10 @@ async fn rpc_dispatch(
             let db_id = s_arg(&args, "dbId");
             let id = s_arg(&args, "id");
             match db.delete_automation(&db_id, &id) {
-                Ok(()) => json_ok(Value::Null),
+                Ok(()) => {
+                    write_page_to_md(db, md_dir, recent, &db_id);
+                    json_ok(Value::Null)
+                }
                 Err(e) => json_err(e.0),
             }
         }
@@ -692,10 +841,18 @@ async fn rpc_dispatch(
             )
             .unwrap_or(Table::Pages);
             let id = s_arg(&args, "id");
+            let subtree = if table == Table::Pages {
+                db.list_live_subtree_ids(&id)
+                    .unwrap_or_else(|_| vec![id.clone()])
+            } else {
+                vec![]
+            };
             match db.trash_item(table, &id) {
                 Ok(ts) => {
                     if table == Table::Pages {
-                        remove_page_md(md_dir, &id);
+                        for sid in subtree {
+                            remove_page_md_and_state(db, md_dir, &sid);
+                        }
                     }
                     json_ok(ts)
                 }
@@ -711,7 +868,13 @@ async fn rpc_dispatch(
             match db.restore_item(table, &id) {
                 Ok(()) => {
                     if table == Table::Pages {
-                        write_page_to_md(db, md_dir, recent, &id);
+                        if let Ok(subs) = db.list_live_subtree_ids(&id) {
+                            for sid in subs {
+                                write_page_to_md(db, md_dir, recent, &sid);
+                            }
+                        } else {
+                            write_page_to_md(db, md_dir, recent, &id);
+                        }
                     }
                     json_ok(Value::Null)
                 }
@@ -724,10 +887,18 @@ async fn rpc_dispatch(
             )
             .unwrap_or(Table::Pages);
             let id = s_arg(&args, "id");
+            let subtree = if table == Table::Pages {
+                db.list_live_subtree_ids(&id)
+                    .unwrap_or_else(|_| vec![id.clone()])
+            } else {
+                vec![]
+            };
             match db.delete_item(table, &id) {
                 Ok(()) => {
                     if table == Table::Pages {
-                        remove_page_md(md_dir, &id);
+                        for sid in subtree {
+                            remove_page_md_and_state(db, md_dir, &sid);
+                        }
                     }
                     json_ok(Value::Null)
                 }
@@ -840,23 +1011,31 @@ async fn main() {
 
     let db = Arc::new(Db::open(&data_dir).expect("open sqlite derived index"));
     let recent_writes: RecentWrites = Arc::new(Mutex::new(HashMap::new()));
+    let (events_tx, _) = broadcast::channel::<MdChangeEvent>(64);
+    let _watcher_slot: Arc<Mutex<Option<Box<dyn std::any::Any + Send>>>> =
+        Arc::new(Mutex::new(None));
+
     {
         let db_h = Arc::clone(&db);
         let md_h = md_dir.clone();
         let rw_h = Arc::clone(&recent_writes);
+        let tx_h = events_tx.clone();
+        let ws = Arc::clone(&_watcher_slot);
         tokio::task::spawn_blocking(move || {
             hydrate_workspace_from_md(&db_h, &md_h, &rw_h);
+            match spawn_md_watcher(Arc::clone(&db_h), md_h, Arc::clone(&rw_h), tx_h.clone()) {
+                Ok(w) => {
+                    *ws.lock().unwrap() = Some(Box::new(w));
+                }
+                Err(e) => eprintln!("[md_store] start watcher failed: {e}"),
+            }
+            let _ = tx_h.send(MdChangeEvent {
+                kind: "md-changed".to_string(),
+                page_id: String::new(),
+                path: String::new(),
+            });
         });
     }
-
-    let (events_tx, _) = broadcast::channel::<MdChangeEvent>(64);
-    let _watcher = spawn_md_watcher(
-        Arc::clone(&db),
-        md_dir.clone(),
-        Arc::clone(&recent_writes),
-        events_tx.clone(),
-    )
-    .expect("start md file watcher");
 
     let st = AppState {
         db,
@@ -885,6 +1064,11 @@ async fn main() {
         .route("/api/calendar/google/callback", get(google_oauth_callback))
         .route("/api/calendar/sync-now", post(calendar_sync_now))
         .route("/api/events", get(sse_events))
+        .route(
+            "/api/pages/{id}/markdown",
+            get(get_page_markdown).put(put_page_markdown),
+        )
+        .route("/api/workspace/materialize", post(materialize_workspace))
         .route("/api/files/{stored}", get(serve_library_file))
         .route("/api/rpc/{cmd}", post(rpc_dispatch))
         .fallback_service(spa_fallback)

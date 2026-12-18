@@ -156,6 +156,70 @@ pub struct SearchHit {
     pub updated_at: i64,
 }
 
+pub struct MdDbSchema {
+    pub description: String,
+    pub next_number: i64,
+    pub page_layout: serde_json::Value,
+    pub properties: Vec<crate::databases::SchemaItem>,
+    pub views: Vec<crate::databases::SchemaItem>,
+    pub automations: Vec<crate::databases::SchemaItem>,
+}
+
+pub struct MdDbRow {
+    pub db_id: String,
+    pub sort_key: String,
+    pub number: Option<i64>,
+    pub cells: serde_json::Map<String, serde_json::Value>,
+    pub template: bool,
+    pub cover: Option<String>,
+}
+
+pub struct MdUpsertRecord<'a> {
+    pub id: &'a str,
+    pub parent_id: Option<&'a str>,
+    pub title: &'a str,
+    pub icon: &'a str,
+    pub kind: &'a str,
+    pub cover: Option<&'a str>,
+    pub cover_pos: Option<f64>,
+    pub content: &'a str,
+    pub plain_text: &'a str,
+    pub position: i64,
+    pub favorite: i64,
+    pub full_width: bool,
+    pub tags_json: &'a str,
+    pub created_at: i64,
+    pub updated_at: i64,
+    pub db_schema: Option<MdDbSchema>,
+    pub db_row: Option<MdDbRow>,
+    pub auto_create_row_from_parent: bool,
+}
+
+pub struct MdBatchCommitItem {
+    pub id: String,
+    pub parent_id: Option<String>,
+    pub title: String,
+    pub icon: String,
+    pub kind: String,
+    pub cover: Option<String>,
+    pub cover_pos: Option<f64>,
+    pub content: String,
+    pub plain_text: String,
+    pub position: i64,
+    pub favorite: i64,
+    pub full_width: bool,
+    pub tags_json: String,
+    pub created_at: i64,
+    pub updated_at: i64,
+    pub db_schema: Option<MdDbSchema>,
+    pub db_row: Option<MdDbRow>,
+    pub auto_create_row_from_parent: bool,
+    pub rel_path: String,
+    pub mtime_ns: i64,
+    pub size: u64,
+    pub sha256: String,
+}
+
 const META_COLS: &str =
     "id, parent_id, title, icon, position, favorite, full_width, created_at, updated_at, deleted_at, tags, kind, shared_room, cover, cover_pos";
 
@@ -741,6 +805,16 @@ impl Db {
         let _ = conn.execute("ALTER TABLE pages ADD COLUMN cover TEXT", []);
         let _ = conn.execute("ALTER TABLE pages ADD COLUMN cover_pos REAL", []);
         let _ = conn.execute("ALTER TABLE databases ADD COLUMN page_layout TEXT NOT NULL DEFAULT '{}'", []);
+        conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS md_files (
+               page_id  TEXT PRIMARY KEY,
+               rel_path TEXT NOT NULL UNIQUE,
+               mtime_ns INTEGER NOT NULL DEFAULT 0,
+               size     INTEGER NOT NULL DEFAULT 0,
+               sha256   TEXT NOT NULL DEFAULT ''
+             );
+             CREATE INDEX IF NOT EXISTS md_files_path ON md_files(rel_path);",
+        )?;
         Ok(())
     }
 
@@ -1051,13 +1125,46 @@ impl Db {
         tags_json: &str,
         updated_at: i64,
     ) -> Result<()> {
+        self.upsert_md_page_full(MdUpsertRecord {
+            id,
+            parent_id,
+            title,
+            icon,
+            kind: "",
+            cover: None,
+            cover_pos: None,
+            content,
+            plain_text,
+            position,
+            favorite,
+            full_width,
+            tags_json,
+            created_at: updated_at,
+            updated_at,
+            db_schema: None,
+            db_row: None,
+            auto_create_row_from_parent: true,
+        })
+    }
+
+    pub fn upsert_md_page_full(&self, rec: MdUpsertRecord<'_>) -> Result<()> {
         let mut conn = self.conn();
         let tx = conn.transaction()?;
-        let existing_rid: Option<i64> = tx
-            .query_row("SELECT rid FROM pages WHERE id = ?1", [id], |r| r.get(0))
+        Self::upsert_md_page_tx(&tx, rec)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    fn upsert_md_page_tx(tx: &Transaction<'_>, rec: MdUpsertRecord<'_>) -> Result<()> {
+        let existing: Option<(i64, String, Option<String>, Option<f64>)> = tx
+            .query_row(
+                "SELECT rid, kind, cover, cover_pos FROM pages WHERE id = ?1",
+                [rec.id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
             .optional()?;
-        let valid_parent = parent_id.filter(|pid| {
-            *pid != id
+        let valid_parent = rec.parent_id.filter(|pid| {
+            *pid != rec.id
                 && tx
                     .query_row("SELECT 1 FROM pages WHERE id = ?1", [pid], |_| Ok(1i64))
                     .optional()
@@ -1065,24 +1172,265 @@ impl Db {
                     .flatten()
                     .is_some()
         });
-        if let Some(rid) = existing_rid {
+        let kind_val = if !rec.kind.is_empty() {
+            rec.kind.to_string()
+        } else if rec.db_schema.is_some() {
+            "database".to_string()
+        } else {
+            existing.as_ref().map(|e| e.1.clone()).unwrap_or_default()
+        };
+        if let Some((rid, _, old_cov, old_pos)) = existing {
+            let cov = rec.cover.map(str::to_string).or(old_cov);
+            let cpos = rec.cover_pos.or(old_pos);
             tx.execute(
-                "UPDATE pages SET parent_id = ?1, title = ?2, icon = ?3, position = ?4, favorite = ?5, full_width = ?6, tags = ?7, updated_at = ?8, deleted_at = NULL WHERE rid = ?9",
-                params![valid_parent, title, icon, position, favorite, full_width as i64, tags_json, updated_at, rid],
+                "UPDATE pages SET parent_id = ?1, title = ?2, icon = ?3, position = ?4, favorite = ?5, full_width = ?6, tags = ?7, updated_at = ?8, deleted_at = NULL, kind = ?9, cover = ?10, cover_pos = ?11 WHERE rid = ?12",
+                params![valid_parent, rec.title, rec.icon, rec.position, rec.favorite, rec.full_width as i64, rec.tags_json, rec.updated_at, kind_val, cov, cpos, rid],
             )?;
-            write_body(&tx, rid, id, content)?;
-            tx.execute("UPDATE pages_fts SET title = ?1 WHERE rowid = ?2", params![title, rid])?;
-            write_search_text(&tx, rid, plain_text)?;
+            write_body(tx, rid, rec.id, rec.content)?;
+            tx.execute("UPDATE pages_fts SET title = ?1 WHERE rowid = ?2", params![rec.title, rid])?;
+            write_search_text(tx, rid, rec.plain_text)?;
         } else {
             tx.execute(
-                "INSERT INTO pages (id, parent_id, title, icon, position, favorite, full_width, created_at, updated_at, tags) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-                params![id, valid_parent, title, icon, position, favorite, full_width as i64, updated_at, updated_at, tags_json],
+                "INSERT INTO pages (id, parent_id, title, icon, position, favorite, full_width, created_at, updated_at, tags, kind, cover, cover_pos) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+                params![rec.id, valid_parent, rec.title, rec.icon, rec.position, rec.favorite, rec.full_width as i64, rec.created_at, rec.updated_at, rec.tags_json, kind_val, rec.cover, rec.cover_pos],
             )?;
             let rid = tx.last_insert_rowid();
-            tx.execute("INSERT INTO page_content (rid, content) VALUES (?1, ?2)", params![rid, content])?;
-            tx.execute("INSERT INTO pages_fts(rowid, title, body) VALUES (?1, ?2, '')", params![rid, title])?;
-            write_body(&tx, rid, id, content)?;
-            write_search_text(&tx, rid, plain_text)?;
+            tx.execute("INSERT INTO page_content (rid, content) VALUES (?1, ?2)", params![rid, rec.content])?;
+            tx.execute("INSERT INTO pages_fts(rowid, title, body) VALUES (?1, ?2, '')", params![rid, rec.title])?;
+            write_body(tx, rid, rec.id, rec.content)?;
+            write_search_text(tx, rid, rec.plain_text)?;
+        }
+        if let Some(schema) = rec.db_schema {
+            crate::databases::upsert_db_schema_from_md(
+                tx,
+                rec.id,
+                &schema.description,
+                schema.next_number,
+                &schema.page_layout,
+                &schema.properties,
+                &schema.views,
+                &schema.automations,
+            )?;
+        }
+        if let Some(row) = rec.db_row {
+            let db_exists = tx
+                .query_row("SELECT 1 FROM databases WHERE page_id = ?1", [&row.db_id], |_| Ok(1i64))
+                .optional()?
+                .is_some();
+            if db_exists {
+                crate::databases::upsert_db_row_from_md(
+                    tx,
+                    &row.db_id,
+                    rec.id,
+                    &row.sort_key,
+                    row.number,
+                    &row.cells,
+                    row.template,
+                    row.cover.as_deref(),
+                )?;
+            }
+        } else if rec.auto_create_row_from_parent {
+            if let Some(pid) = valid_parent {
+                let parent_is_db = tx
+                    .query_row("SELECT 1 FROM databases WHERE page_id = ?1", [pid], |_| Ok(1i64))
+                    .optional()?
+                    .is_some();
+                if parent_is_db {
+                    let row_exists = tx
+                        .query_row("SELECT 1 FROM db_rows WHERE page_id = ?1", [rec.id], |_| Ok(1i64))
+                        .optional()?
+                        .is_some();
+                    if !row_exists {
+                        crate::databases::upsert_db_row_from_md(
+                            tx,
+                            pid,
+                            rec.id,
+                            "a0",
+                            None,
+                            &serde_json::Map::new(),
+                            false,
+                            None,
+                        )?;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn set_md_file_state_tx(tx: &Transaction<'_>, page_id: &str, rel_path: &str, mtime_ns: i64, size: u64, sha256: &str) -> Result<()> {
+        tx.execute("DELETE FROM md_files WHERE rel_path = ?1 AND page_id != ?2", params![rel_path, page_id])?;
+        tx.execute(
+            "INSERT INTO md_files (page_id, rel_path, mtime_ns, size, sha256) VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT (page_id) DO UPDATE SET rel_path = excluded.rel_path, mtime_ns = excluded.mtime_ns, size = excluded.size, sha256 = excluded.sha256",
+            params![page_id, rel_path, mtime_ns, size as i64, sha256],
+        )?;
+        Ok(())
+    }
+
+    pub fn apply_md_hydrate_batch(&self, items: Vec<MdBatchCommitItem>) -> Result<()> {
+        if items.is_empty() {
+            return Ok(());
+        }
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        for item in items {
+            let rec = MdUpsertRecord {
+                id: &item.id,
+                parent_id: item.parent_id.as_deref(),
+                title: &item.title,
+                icon: &item.icon,
+                kind: &item.kind,
+                cover: item.cover.as_deref(),
+                cover_pos: item.cover_pos,
+                content: &item.content,
+                plain_text: &item.plain_text,
+                position: item.position,
+                favorite: item.favorite,
+                full_width: item.full_width,
+                tags_json: &item.tags_json,
+                created_at: item.created_at,
+                updated_at: item.updated_at,
+                db_schema: item.db_schema,
+                db_row: item.db_row,
+                auto_create_row_from_parent: item.auto_create_row_from_parent,
+            };
+            Self::upsert_md_page_tx(&tx, rec)?;
+            Self::set_md_file_state_tx(&tx, &item.id, &item.rel_path, item.mtime_ns, item.size, &item.sha256)?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn set_md_file_states_batch(&self, entries: &[(String, String, i64, u64, String)]) -> Result<()> {
+        if entries.is_empty() {
+            return Ok(());
+        }
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        for (pid, rel, mtime, size, hash) in entries {
+            Self::set_md_file_state_tx(&tx, pid, rel, *mtime, *size, hash)?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn set_parents_if_exist_batch(&self, pairs: &[(String, String)]) -> Result<()> {
+        if pairs.is_empty() {
+            return Ok(());
+        }
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        for (page_id, parent_id) in pairs {
+            if page_id == parent_id {
+                continue;
+            }
+            let parent_ok = tx
+                .query_row("SELECT 1 FROM pages WHERE id = ?1", [parent_id], |_| Ok(1i64))
+                .optional()?
+                .is_some();
+            if parent_ok {
+                tx.execute("UPDATE pages SET parent_id = ?1 WHERE id = ?2", params![parent_id, page_id])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn get_md_file_state(&self, page_id: &str) -> Result<Option<(String, i64, u64, String)>> {
+        let conn = self.reader();
+        let row = conn
+            .query_row(
+                "SELECT rel_path, mtime_ns, size, sha256 FROM md_files WHERE page_id = ?1",
+                [page_id],
+                |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)? as u64, r.get::<_, String>(3)?)),
+            )
+            .optional()?;
+        Ok(row)
+    }
+
+    pub fn list_md_file_states(&self) -> Result<HashMap<String, (String, i64, u64, String)>> {
+        let conn = self.reader();
+        let mut stmt = conn.prepare("SELECT rel_path, page_id, mtime_ns, size, sha256 FROM md_files")?;
+        let rows = stmt.query_map([], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                (
+                    r.get::<_, String>(1)?,
+                    r.get::<_, i64>(2)?,
+                    r.get::<_, i64>(3)? as u64,
+                    r.get::<_, String>(4)?,
+                ),
+            ))
+        })?;
+        let mut out = HashMap::new();
+        for row in rows {
+            let (rel, vals) = row?;
+            out.insert(rel, vals);
+        }
+        Ok(out)
+    }
+
+    pub fn set_md_file_state(&self, page_id: &str, rel_path: &str, mtime_ns: i64, size: u64, sha256: &str) -> Result<()> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        Self::set_md_file_state_tx(&tx, page_id, rel_path, mtime_ns, size, sha256)?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn remove_md_file_state(&self, page_id: &str) -> Result<()> {
+        self.conn().execute("DELETE FROM md_files WHERE page_id = ?1", [page_id])?;
+        Ok(())
+    }
+
+    pub fn set_parent_id_if_exists(&self, page_id: &str, parent_id: &str) -> Result<()> {
+        if page_id == parent_id {
+            return Ok(());
+        }
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        let parent_ok = tx
+            .query_row("SELECT 1 FROM pages WHERE id = ?1", [parent_id], |_| Ok(1i64))
+            .optional()?
+            .is_some();
+        if parent_ok {
+            tx.execute("UPDATE pages SET parent_id = ?1 WHERE id = ?2", params![parent_id, page_id])?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn list_live_subtree_ids(&self, id: &str) -> Result<Vec<String>> {
+        let conn = self.reader();
+        let mut stmt = conn.prepare(
+            "WITH RECURSIVE sub(id) AS (
+               SELECT id FROM pages WHERE id = ?1
+               UNION ALL
+               SELECT p.id FROM pages p JOIN sub ON p.parent_id = sub.id WHERE p.deleted_at IS NULL
+             )
+             SELECT id FROM sub",
+        )?;
+        let rows = stmt.query_map([id], |r| r.get::<_, String>(0))?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    pub fn prune_untracked_seed_welcome(&self, valid_ids: &std::collections::HashSet<String>) -> Result<()> {
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        let row: Option<(i64, String)> = tx
+            .query_row(
+                "SELECT rid, id FROM pages WHERE title = 'Getting started' AND icon = 'icon:compass:blue' AND deleted_at IS NULL LIMIT 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        if let Some((rid, id)) = row {
+            if !valid_ids.contains(&id) {
+                tx.execute("DELETE FROM page_content WHERE rid = ?1", [rid])?;
+                tx.execute("DELETE FROM pages_fts WHERE rowid = ?1", [rid])?;
+                tx.execute("DELETE FROM pages WHERE rid = ?1", [rid])?;
+            }
         }
         tx.commit()?;
         Ok(())
